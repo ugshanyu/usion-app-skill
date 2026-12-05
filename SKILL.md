@@ -53,7 +53,7 @@ ask the person to run scripts, and never paste or repeat the token. Do this:
 1. Build the whole game as **one self-contained `index.html`** (inline CSS and
    JavaScript, no build step, no files to fetch). Follow Steps 2–4 below. Do
    not add an SDK `<script>` tag: Usions injects its SDK when the file is
-   uploaded. Stay under 8 MiB.
+   uploaded. Stay under 16 MiB.
 2. Give the person that file as a download or attachment. If you can only
    reply with text, give the complete file in one code block and tell them to
    save it as `index.html`.
@@ -227,15 +227,24 @@ Quick map of what the platform offers (full signatures in the SDK reference):
 - **Results, export & sharing**: `Usion.saveResult`; `Usion.share` for the
   platform share UI; `Usion.shareFile` for a real attachment in WhatsApp,
   Telegram, Mail, etc.; `Usion.download` for Gallery or Files/Downloads;
-  `Usion.shareToFeed('text', {text, path?, card?})` to post to the user's News Feed +
-  profile with a link back to `path` in your app (`card: {title, subtitle?}` = the
-  shared item shown as a tappable card, `text` = the caption, optional `image` =
-  that card as a ≤5 MB png/jpeg/webp data URL only when
-  `Usion.canShareToFeed('image')`, your app is mentioned automatically; show
+  `Usion.shareToFeed('text', {text, path?})` to post to the user's News Feed +
+  profile with a link back to `path` in your app (`text` = only what the user
+  says, plus at most ONE media: `image` (≤5 MB png/jpeg/webp data URL, when
+  `Usion.canShareToFeed('image')`), `video`/`videoReceipt`, or `audio` (≤5 MB
+  mp3/m4a/aac/wav/ogg/webm data URL, when `Usion.canShareToFeed('audio')`, SDK ≥ 2.42);
+  there are NO cards (`card` is ignored since 2.42); the feed shows your app's
+  icon + name beside the author, so never mention your app in `text`; show
   the button only when
   `Usion.canShareToFeed()` is true; host confirms EVERY time; for video up to 3 GiB use `uploadFeedVideo(file)` (SDK ≥ 2.34.0; older SDKs are limited to 100 MiB) and pass its receipt as `videoReceipt` to `shareToFeed('video', ...)` after checking `canShareToFeed('videoUpload')` (SDK ≥ 2.33.0);
   `CANCELLED` = user said no; public apps only; 5/min, 30/day; SDK ≥ 2.33);
-  `Usion.openApp(serviceId, path?)` opens an app at a path. Handle incoming
+  `Usion.shareToUsionsStory({image, text?, path?})` puts a result picture on the
+  player's Usions Story with a chip that opens your app at `path` (check
+  `Usion.canShareToUsionsStory()` first; host confirms every time; public apps
+  only; 5/min, 30/day; SDK ≥ 2.40 — `shareToStory` is Instagram);
+  `Usion.openApp(serviceId, path?)` opens an app at a path;
+  `Usion.createLink(path)` / `Usion.shareLink(path, {text})` give players a
+  `usions.com/s/…` link to a specific thing in your app that anyone can open
+  (SDK ≥ 2.41 — never share your own hosting URL). Handle incoming
   paths with `getLaunchParams().path` + `Usion.onHostNavigate`. Use the host APIs—not an
   iframe `<a download>`, `window.open`, or direct `navigator.share` call—so the
   same action works in the mobile WebView and on web. See the SDK reference
@@ -333,6 +342,20 @@ Mini Golf, Sequence, Ludo). Full detail in
    the player may want to read or copy (rules, chat, results). See the SDK
    reference → "A game is not a web page".
 
+10. **Register it as a GAME, not an app.** Only services with the `game` tag
+    reach Explore's game rows, GameTok, Game Center, invites and leaderboards;
+    a game registered as a plain app is invisible in all of them.
+    - Mini App Creator build: put `<meta name="usion:kind" content="game">` in
+      the entry HTML `<head>` of every game — single-player, canvas-only and
+      puzzle games included. Publishing reads it (code that calls
+      `Usion.game.*` or `Usion.leaderboard.submit` is also detected, but never
+      rely on that alone).
+    - Registering yourself (agent/creator API, seed script): send
+      `"service_type": "game"` and `"tags": ["game", …]` (+ `"multiplayer"`
+      for multiplayer). Never copy an `"tags": ["app"]` example for a game.
+      Add `"landscape"` for a game that should open sideways on phones
+      (see references/publishing.md).
+
 ## Step 4 — Multiplayer (if applicable)
 
 Read [references/multiplayer.md](references/multiplayer.md). The core contract:
@@ -384,7 +407,8 @@ register automatically via the Mini App Creator publish flow; Path B microservic
 deploy to Vercel/Railway and register via a seed script following
 `backend/scripts/seed_example_games.py`. Capability tags (`game`,
 `multiplayer`) are detected from the BUILT code — a multiplayer game that never
-calls `Usion.game.join` will not get multiplayer rails.
+calls `Usion.game.join` will not get multiplayer rails, and a game without the
+`usion:kind` marker (Step 3.5 item 10) may be listed as a plain app.
 
 ## Working exemplars (study before writing code)
 

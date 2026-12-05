@@ -77,22 +77,22 @@ def bundle_input(path, token):
                 relative = file.relative_to(path)
                 if file.is_symlink() or any(part.startswith('.') for part in relative.parts):
                     raise ValueError('Remove symlinks and hidden files from the deploy folder')
-                if file.name == 'credentials.env' or file.stat().st_size > 8 * 1024 * 1024:
+                if file.name == 'credentials.env' or file.stat().st_size > 16 * 1024 * 1024:
                     raise ValueError('Remove credentials or oversized files from deploy folder')
                 data = file.read_bytes()
                 total += len(data)
-                if total > 24 * 1024 * 1024 or token.encode() in data:
+                if total > 64 * 1024 * 1024 or token.encode() in data:
                     raise ValueError('Bundle too large or contains private token')
                 info = ZipInfo(relative.as_posix(), date_time=(2020, 1, 1, 0, 0, 0))
                 info.compress_type = ZIP_DEFLATED
                 archive.writestr(info, data)
         data, mime = output.getvalue(), 'application/zip'
     else:
-        if path.stat().st_size > 12 * 1024 * 1024:
-            raise ValueError('Upload exceeds 12 MiB')
+        if path.stat().st_size > 32 * 1024 * 1024:
+            raise ValueError('Upload exceeds 32 MiB')
         data = path.read_bytes()
         mime = 'text/html' if path.suffix.lower() == '.html' else 'application/zip'
-    if len(data) > 12 * 1024 * 1024 or token.encode() in data:
+    if len(data) > 32 * 1024 * 1024 or token.encode() in data:
         raise ValueError('Bundle too large or contains private token')
     return data, mime
 
@@ -118,7 +118,7 @@ def check_hosting(receipt):
             raise ValueError('Hosting URL must be HTTPS')
         req = Request(file['url'], headers={'User-Agent': 'UsionsRegistryHelper/1.0'})
         with build_opener(NoRedirect()).open(req, timeout=30) as response:
-            data = response.read(8 * 1024 * 1024 + 65536)
+            data = response.read(16 * 1024 * 1024 + 65536)
         total += len(data)
         if total > 25 * 1024 * 1024 or len(data) != file['bytes'] or hashlib.sha256(data).hexdigest() != file['sha256']:
             raise ValueError('Hosted file does not match receipt')

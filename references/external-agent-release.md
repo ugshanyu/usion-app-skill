@@ -154,7 +154,7 @@ so local HTML may differ. `check-hosting` fetches every returned asset without
 credentials and verifies the hash and length. Also load the hosted game in a
 browser and inspect runtime errors: matching files alone does not prove gameplay.
 
-Limits: 12 MiB uploaded, 24 MiB expanded, 8 MiB/file, 128 files, 20 uploads/hour
+Limits: 32 MiB uploaded, 64 MiB expanded, 16 MiB/file, 512 files, 20 uploads/hour
 and 50/day per creator. Put index.html at the ZIP root. Use relative file paths
 with letters/numbers/dots/underscores/hyphens/slashes; no hidden files, traversal,
 symlinks, credentials, encrypted ZIPs or unsupported source/tooling files.

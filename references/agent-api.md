@@ -60,6 +60,10 @@ Authorization: Bearer usk_live_AbC…
 
 - Required field: `name`. Common: `iframe_url`, `description`, `tags`,
   `is_published`, `image`.
+- **Registering a game?** Send `"service_type": "game"` and `"tags": ["game"]`
+  (add `"multiplayer"` for multiplayer, plus `realtime` — see publishing.md).
+  The `["app"]` above is for non-game apps only: a game registered with it is
+  invisible in Explore's game rows, GameTok and Game Center.
 - `signing_secret` is the per-service secret for server-to-server calls (e.g.
   the completion-notify endpoint). Store it in the service's **own backend env**
   (e.g. `USION_NOTIFY_SECRET`). It is **write-only** afterwards — no read returns

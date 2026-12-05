@@ -25,8 +25,12 @@ Publish flow (`orchestrator.publish_app`):
 1. Tier-1 moderation/quality gate (fails → 422 with issues).
 2. `_detect_kind` reads the BUILT code: `multiplayer = true` iff it contains
    `Usion.game.join` / `realtime` / `action` / `connect` /
-   `.onPlayerJoined` / `.onRealtime`; `game = Usion.game.*` present. Tags and
-   realtime config come from what the code actually does, not what it claims.
+   `.onPlayerJoined` / `.onRealtime`. It is a **game** when the entry HTML
+   declares `<meta name="usion:kind" content="game">`, or (no marker) the code
+   touches `Usion.game.*` or calls `Usion.leaderboard.submit`; multiplayer code
+   is always a game; `content="app"` keeps a non-game an app. **Every game must
+   carry the marker** — a canvas game with no `Usion.game` call was otherwise
+   registered as an app and missed Explore's game rows, GameTok and Game Center.
 3. Service upserted in the registry: tags `[game|app, "ai-generated",
    "iframe"]` (+ `"multiplayer"`), `iframe_url` = live URL. Multiplayer games
    get `realtime: {connection_mode: "platform", connection_transport:
@@ -89,6 +93,17 @@ reflex). It picks the game's category row on Explore; the other rows — Most
 played, Trending, New games, Best multiplayer games — are computed from usage,
 live players, publish date and the `multiplayer` tag. Omit it and the platform
 infers one from the tags and name when it can; set it explicitly to be sure.
+
+**Landscape games (phones):** add the tag `"landscape"` to a game that plays
+best sideways (wide 3D worlds, racing, shooters). In the Usions mobile app the
+game then always opens sideways: the game's WebView is turned 90° and gets a
+wide viewport (width > height), while the Usions header and controls stay
+upright. It is fixed per game — it does not follow the phone's rotation, and
+there is no SDK call to switch at runtime. Without the tag a game is shown
+upright, and turning the phone does nothing. On web the tag changes nothing:
+the game runs in the browser window at whatever size it has. So lay out from
+the real viewport size (`resize` events), never from the tag. Set it in `tags`
+when registering, or add it later by updating the service's `tags`.
 
 > The general service features below describe host behavior and separately
 > authorized service integrations. They do not expand the game-token allowlist.

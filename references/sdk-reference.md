@@ -201,6 +201,12 @@ Usion.wallet.requestPayment(amount, reason, opts?)
 Usion.wallet.onBalanceChange(cb)                // cb(balance)
 ```
 
+### In-game purchases without a game server
+
+With SDK 2.43 or later, use `Usion.commerce` with a Usions commerce catalog (`PUT /commerce/{service_id}/catalog`). Create the catalog as the service owner, then show `getState().catalog.products` when `ready` is true. On a purchase button click, call `Usion.commerce.purchase(productId)`. The host shows a wallet confirmation using the catalog price. The platform updates the buyer's ownership and credits the service owner when the debit commits. Render `purchase.owned` and read `getState().owned` on app launch.
+
+An unpaid order can be resumed by buying the same product or cancelled through `Usion.commerce.cancel(orderId)`. `Usion.commerce.resume()` completes an older charged order without another payment prompt. For a time-limited pass, set the product’s `duration_days` and read the active grant’s `expiresAt` in `timedAccess`. A new player-confirmed purchase extends access. Keep consumables and provider work on the custom server-side settle/refund flow below.
+
 ### Charging safely (idempotency + recovery)
 
 The charge is debited the moment the user confirms; you get a `receiptToken`
@@ -1252,11 +1258,18 @@ Usion.canShareToFeed()               // SDK >= 2.33; true only on hosts that can
 Usion.canShareToFeed('image')        // SDK >= 2.33.0-dev.7; host also accepts `image`
 Usion.canShareToFeed('video')        // legacy small MP4 data URL support
 Usion.canShareToFeed('videoUpload')  // SDK >= 2.34.0; multipart video upload, up to 3 GiB
+Usion.canShareToFeed('audio')        // SDK >= 2.42; host also accepts `audio`
 Usion.uploadFeedVideo(file)           // Promise<{receipt}>; bounded multipart upload
 Usion.shareToFeed('text', {          // SDK >= 2.33; News Feed post + link back into the app
-  text, path?, requestId?, card?: {title, subtitle?}, image?, videoReceipt?
+  text, path?, requestId?, image? | video? | videoReceipt? | audio?   // one media at most; no cards
 })                                   // Promise<{success: true, postId}>; host confirms every time
+Usion.canShareToUsionsStory()        // SDK >= 2.40; true only on hosts that can confirm Usions Story shares
+Usion.shareToUsionsStory({           // SDK >= 2.40; picture to the player's Usions Story + app chip
+  image, text?, path?, requestId?
+})                                   // Promise<{success: true, storyId}>; host confirms every time
 Usion.openApp(serviceId, path?)      // SDK >= 2.33; open an app (or yourself) at an in-app path
+Usion.createLink(path?)              // SDK >= 2.41; 'https://usions.com/s/<serviceId><path>' — opens THIS app at path for anyone
+Usion.shareLink(path?, {text?, title?}) // SDK >= 2.41; share sheet with that link → {success, url, method?, cancelled?}
 Usion.download(url, filename?, {     // SDK >= 2.29
   destination: 'auto'|'gallery'|'files',
   mimeType?, title?
@@ -1329,7 +1342,9 @@ File-transfer rules:
 - `Usion.share` remains the user-facing platform share flow (Usions contacts,
   service attribution, then an external action). Use `shareFile` when the button
   specifically means “send this file to another app.” Use `shareToFeed` only for
-  a signed-in user's attributed Usions feed post (below).
+  a signed-in user's attributed Usions feed post (below), and
+  `shareToUsionsStory` for a picture on the player's own Usions Story (below) —
+  `shareToStory` is Instagram, not Usions.
 
 ### Share to the News Feed + open an app at a path (SDK ≥ 2.33)
 
@@ -1345,11 +1360,10 @@ shareButton.hidden = !Usion.canShareToFeed();
 // User tapped "Share to feed" on something they made.
 try {
   const { postId } = await Usion.shareToFeed('text', {
-    text: comment,                         // required caption, ≤ 1000 chars
-    card: { title: question, subtitle: `Hot take #${id}` }, // optional: the shared item
+    text: comment,                         // required: only what the user says, ≤ 1000 chars
     path: `/q/${id}`,                      // optional: where a reader lands in your app
-    // optional: the card as a picture — only when the host can take it
-    ...(Usion.canShareToFeed('image') ? { image: cardCanvas.toDataURL('image/png') } : {}),
+    // optional: ONE media — a picture of what is shared, only when the host can take it
+    ...(Usion.canShareToFeed('image') ? { image: questionCanvas.toDataURL('image/png') } : {}),
   });
   showToast('Shared');
 } catch (err) {
@@ -1357,6 +1371,11 @@ try {
   if (err.code === 'RATE_LIMITED') return showToast('Try again later');
   // NOT_AUTHENTICATED (guest), PERMISSION_DENIED (app not public),
   // INVALID_INPUT (empty text / bad path), REQUEST_TIMEOUT, UNKNOWN
+}
+
+// An audio clip (e.g. a recorded take): a ≤ 5 MB data URL, alone.
+if (Usion.canShareToFeed('audio')) {
+  await Usion.shareToFeed('audio', { text: 'My take', audio: clipDataUrl, path: `/clip/${id}` });
 }
 
 // Upload the user's File directly, then ask the host to preview and confirm.
@@ -1414,23 +1433,26 @@ The SDK requires the user to be signed in and the app to be publicly listed. The
   your app's icon + name, Post / Cancel); nothing is ever posted silently, and
   there is no permission to request first. Call it from a visible user tap —
   never automatically. Cancel rejects with `CANCELLED`; treat it as normal.
-- **`card` is the thing being shared** — e.g. the question — shown on the feed
-  as a tappable card (opens `path`); **your `text` is the caption** (what the
-  user says about it). `title` is required (1–200 characters), `subtitle` is
-  optional (≤ 60); both are trimmed and checked locally (`INVALID_INPUT`). Don't
-  repeat the card inside `text`, and don't write your app's name into either:
-  **the feed post mentions your app automatically**.
-- **`image` is the shared card as a picture** (e.g. your question card rendered
-  to a canvas): a `data:image/(png|jpeg|webp);base64,…` URL, ≤ 5 MB decoded
-  (prefer a ~1080px-wide JPEG/WebP). Send it **only when
-  `Usion.canShareToFeed('image')` is true** — older hosts drop it silently. Keep
-  sending `card` with it: the title/subtitle are the picture's alt text and
-  what the profile shows as the post's title. A non-data URL, another image
-  type or an oversized image is rejected locally (`INVALID_INPUT`).
+- **A post is `text` + at most ONE media — there are no cards.** Your `text` is
+  only what the user says; the media is the thing being shared. A `card` field
+  is ignored since SDK 2.42 (old apps keep working; nothing is drawn).
+- **`image`** is a picture of what is shared (e.g. your question rendered to a
+  canvas): a `data:image/(png|jpeg|webp);base64,…` URL, ≤ 5 MB decoded (prefer
+  a ~1080px-wide JPEG/WebP). Send it **only when
+  `Usion.canShareToFeed('image')` is true** — older hosts drop it silently.
+- **`audio`** (SDK ≥ 2.42) is a clip: a
+  `data:audio/(mpeg|mp4|aac|x-m4a|wav|ogg|webm);base64,…` URL, ≤ 5 MB decoded,
+  sent **only when `Usion.canShareToFeed('audio')` is true** (otherwise
+  `UNSUPPORTED`). Image, video and audio are mutually exclusive
+  (`INVALID_INPUT`); a bad data URL or an oversized clip is rejected locally.
 - The post is **public**, appears in the News Feed and on the author's
-  profile, and shows a chip with your app's real icon and name (from the
-  registry — the name you pass is ignored). Tapping the chip opens your app at
-  `path`.
+  profile, and **names your app right beside the author** — your app's real
+  icon and name (from the registry; the name you pass is ignored), like a
+  badge: `author [icon] Your App · 5m`. Tapping it opens your app at `path`.
+  So **never mention your app in `text`** — no `@Your App`, no "in Your App",
+  no app name or link: write only what the user says ("I beat chapter 1! Can
+  you?"). In the feed, tapping the shared picture/video opens the post; on the
+  post page it opens your app at `path`.
 - **Public (listed) apps only** — a private or unlisted app gets
   `PERMISSION_DENIED`, since readers couldn't open it. Guests get
   `NOT_AUTHENTICATED`. The legacy `media` array is ignored. For video, check `Usion.canShareToFeed('videoUpload')`, upload a File with `Usion.uploadFeedVideo(file)`, and pass its `receipt` as `videoReceipt` to `shareToFeed('video', ...)`. The limit is 3 GiB per video with SDK 2.34.0 or newer (older SDKs are limited to 100 MiB); MP4, QuickTime, WebM and Matroska MIME types are supported. The host resolves the user- and app-bound receipt, previews the video, and asks for confirmation before posting. MP4 with H.264/AAC offers broad playback compatibility. Older hosts do not support this path. The older `video` base64 path remains limited to 5 MiB.
@@ -1444,7 +1466,29 @@ The SDK requires the user to be signed in and the app to be publicly listed. The
   service id or a bad path; the host checks the app exists and the user may
   open it. `openApp` of your own service id navigates in place (`HOST_NAVIGATE`).
 
-**Handling an incoming path** (from a feed chip, a notification, or `openApp`)
+**Share links — let players invite anyone to a specific thing (SDK ≥ 2.41).**
+`Usion.createLink(path)` returns `https://usions.com/s/<yourServiceId><path>`.
+Whoever taps it lands in your app at `path`: in the Usions app when installed
+(iOS universal link; Android offers the app), otherwise on usions.com, where
+logged-out visitors can open it too. Use it for "my tree", "this challenge",
+"join my room code" — never your own hosting domain, which opens your bare
+bundle outside Usion. It is pure (works on every host); a bad path throws
+`INVALID_INPUT`, before `init()` it throws `UNSUPPORTED`.
+`Usion.shareLink(path, {text?, title?})` opens the share sheet with that link
+and your message (text ≤ 500, title ≤ 100). It resolves
+`{success: true, url, method: 'share'|'copy'}` — on desktop web the link is
+copied, so show your own "Link copied" when `method === 'copy'` — or
+`{success: false, url, cancelled: true}` if the player closed the sheet.
+
+```javascript
+const res = await Usion.shareLink('/t/' + tree.id, { text: 'Hang a letter on my tree!' });
+if (res.method === 'copy') toast('Link copied');
+```
+
+Keep the whole address in the path (ids, codes, a query string): it is the only
+thing the link carries, and your app reads it back like any other app link.
+
+**Handling an incoming path** (from a share link, a feed chip, a notification, or `openApp`)
 — do both:
 
 ```javascript
@@ -1462,6 +1506,50 @@ Subscribing with `onHostNavigate` tells the host you navigate in place; without
 it the host may reload your app with the new path in `getLaunchParams().path`.
 Always tolerate a path that no longer exists (deleted item, older link): fall
 back to your home screen, never a blank page.
+
+### Share a result to Usions Story (SDK ≥ 2.40)
+
+Use it to share a **game result picture** (final score, win screen, a rendered
+result card) to the player's **Usions Story**. Friends see the picture with a
+chip under the player's name — your app's real icon and name — and tapping the
+chip opens your game at `path` (handled exactly like a feed chip, above). This
+is not `Usion.shareToStory`, which is Instagram.
+
+```javascript
+// Show the button ONLY when the host can confirm + post a story.
+storyButton.hidden = !Usion.canShareToUsionsStory();
+
+storyButton.onclick = async () => {
+  try {
+    const { storyId } = await Usion.shareToUsionsStory({
+      image: resultCanvas.toDataURL('image/jpeg', 0.85), // png/jpeg/webp data URL, ≤ 5 MB
+      text: 'Beat level 12 in 41s!',                     // optional caption, ≤ 250 chars
+      path: '/level/12',                                 // optional; the chip opens this
+    });
+    toast('Shared to your story');
+  } catch (e) {
+    if (e.code === 'CANCELLED') return;                  // the player said no — normal
+    toast(e.code === 'RATE_LIMITED' ? 'Try again later' : 'Could not share');
+  }
+};
+```
+
+- **Check `Usion.canShareToUsionsStory()` first** and hide the button when it
+  is false (outside a host, older app builds). Calling anyway rejects
+  `UNSUPPORTED` without asking the host.
+- **The host shows a confirm sheet every time** — nothing is posted silently,
+  and there is no permission to request first. Call it only from a visible tap.
+- `image` is required: a `data:image/(png|jpeg|webp);base64,…` URL, ≤ 5 MB
+  decoded; a portrait 1080×1920 picture fills the story best. `text` is an
+  optional caption drawn on the story (trimmed, ≤ 250 characters). `path` uses
+  the app-link rules above. Bad input is rejected locally (`INVALID_INPUT`).
+- **Public (listed) apps only** — private/unlisted apps get
+  `PERMISSION_DENIED`; guests get `NOT_AUTHENTICATED`.
+- **Limits:** 5 per minute and 30 per day per user per app (`RATE_LIMITED`).
+  One call = at most one story (a `requestId` is generated when you don't pass
+  one); pass your own to make a later "try again" safe.
+- Other rejections: `REQUEST_TIMEOUT`, `UNKNOWN`. Resolves
+  `{ success: true, storyId }`.
 
 ### Back button: the claim is ONE-SHOT — re-claim per screen
 
@@ -1565,6 +1653,10 @@ Standalone games without a host header may provide their own compact navigation.
   with the action. Do not apply utility-app monochrome styling to every game.
 - Make the playable board/world the main use of the phone viewport. Fit it close
   and large in portrait and landscape, reserving only the space the controls need.
+- A game whose service carries the `landscape` tag opens sideways in the
+  mobile app (a wide WebView; the Usions header stays upright). It is fixed,
+  not driven by the phone's rotation. Without the tag, phones show it upright.
+  Always size from the real viewport, never from the tag (web ignores it).
 - Default to minimal text: omit slogans, welcome copy, decorative section titles,
   persistent instructions, and labels that repeat what an icon or state shows.
   Show only indicators that help the next decision (for example health, remaining
