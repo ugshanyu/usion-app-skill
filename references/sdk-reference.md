@@ -194,12 +194,46 @@ Usion.wallet.getBalance()                       // Promise<number> (cached, refr
 Usion.wallet.getBalance({fresh: true})          // bypass the cache — after server-side settles/refunds
 Usion.wallet.hasCredits(amount)                 // Promise<boolean>
 Usion.wallet.requestPayment(amount, reason, opts?)
-// → Promise<{success, newBalance?, receiptToken?, transactionId?}>
-// Host shows a confirmation dialog; resolves with a receiptToken your SERVER
-// later settles/refunds. Rejects on decline, or only after confirming no charge
-// happened.
+// opts: { idempotencyKey?, autoSettle? }
+// → Promise<{success, newBalance?, receiptToken?, transactionId?, settled?}>
+// Host shows a confirmation dialog. Rejects on decline, or only after
+// confirming no charge happened.
+Usion.wallet.settle(receiptToken)               // SDK ≥ 2.44 — finish a held charge (idempotent)
+Usion.wallet.refund(receiptToken)               // SDK ≥ 2.44 — give a held charge back (idempotent)
 Usion.wallet.onBalanceChange(cb)                // cb(balance)
 ```
+
+### Which way to charge — pick ONE
+
+| What you sell | Use |
+|---|---|
+| Something used up, delivered instantly in the app (hint, extra life, coins, paid reading/report, power-up) and you have **no server** | `requestPayment(amount, reason, { idempotencyKey, autoSettle: true })` — SDK ≥ 2.44 |
+| Something kept forever (skin, level pack, remove ads) or a pass for N days | `Usion.commerce.purchase(productId)` (needs an uploaded catalog, below) |
+| Work your **server** does that can fail (AI generation, long jobs) | `requestPayment` without `autoSettle`; your server settles on success, refunds on failure |
+
+A plain `requestPayment` is only a **hold**. If nothing settles it, the player
+is refunded after 72 hours and you earn nothing — the single most common
+payment bug in Usion apps. With `autoSettle: true` the SDK settles for you the
+moment the charge succeeds:
+
+```javascript
+// Instant delivery, no server (SDK ≥ 2.44):
+const key = `hint-${puzzleId}-${crypto.randomUUID()}`;   // new key per purchase intent
+try {
+  await Usion.wallet.requestPayment(100, 'Hint', { idempotencyKey: key, autoSettle: true });
+  giveHint();                     // resolved = the player paid → ALWAYS deliver
+} catch (e) {
+  // declined or not enough credits — nothing was charged
+}
+```
+
+- Resolved means the player paid: deliver, even if `settled` is `false` (the
+  platform was briefly unreachable — the SDK retries that settle on the next
+  `autoSettle` payment).
+- Never check `result.success` to decide whether to deliver; a resolved promise
+  is the success signal, a rejection is the failure.
+- If delivery itself can fail after the charge, call
+  `Usion.wallet.refund(receiptToken)` instead of keeping the money.
 
 ### In-game purchases without a game server
 
@@ -231,7 +265,7 @@ curl -X PUT https://mobile.mongolai.mn/commerce/<service_id>/catalog \
 
 `ready: false` in `getState()` has the same two causes. Hide the shop UI then; don't show a broken buy button.
 
-An unpaid order can be resumed by buying the same product or cancelled through `Usion.commerce.cancel(orderId)`. `Usion.commerce.resume()` completes an older charged order without another payment prompt. For a time-limited pass, read the active grant's `expiresAt` in `timedAccess`. A new player-confirmed purchase extends access. Keep consumables and provider work on the custom server-side settle/refund flow below.
+An unpaid order can be resumed by buying the same product or cancelled through `Usion.commerce.cancel(orderId)`. `Usion.commerce.resume()` completes an older charged order without another payment prompt. For a time-limited pass, read the active grant's `expiresAt` in `timedAccess`. A new player-confirmed purchase extends access. Things that get used up (hints, lives, coins) are NOT catalog products — sell them with `requestPayment(..., { autoSettle: true })` (above), or settle from your server.
 
 ### Charging safely (idempotency + recovery)
 
@@ -313,9 +347,9 @@ POST https://mobile.mongolai.mn/wallet/receipt/verify-pending
   `/settle` on success, `/refund` on failure. Persist the `receiptToken` with
   the job so a crash between "work done" and "settle" can be retried — the
   endpoints are idempotent, so replaying is always safe.
-- **No server at all?** Then don't use `requestPayment` — a purely client-side
-  app has nowhere trustworthy to settle from, and every charge will auto-refund.
-  Either add a tiny server endpoint that settles, or make the app free.
+- **No server at all?** Pass `autoSettle: true` (SDK ≥ 2.44) — the SDK settles
+  right after the charge. Never call `requestPayment` without either
+  `autoSettle` or a server that settles: every such charge auto-refunds.
 
 ```javascript
 // Client (instant-delivery pattern):
