@@ -203,9 +203,35 @@ Usion.wallet.onBalanceChange(cb)                // cb(balance)
 
 ### In-game purchases without a game server
 
-With SDK 2.43 or later, use `Usion.commerce` with a Usions commerce catalog (`PUT /commerce/{service_id}/catalog`). Create the catalog as the service owner, then show `getState().catalog.products` when `ready` is true. On a purchase button click, call `Usion.commerce.purchase(productId)`. The host shows a wallet confirmation using the catalog price. The platform updates the buyer's ownership and credits the service owner when the debit commits. Render `purchase.owned` and read `getState().owned` on app launch.
+With SDK 2.43 or later, use `Usion.commerce` with a Usions commerce catalog. The shop has two steps, and both are required:
 
-An unpaid order can be resumed by buying the same product or cancelled through `Usion.commerce.cancel(orderId)`. `Usion.commerce.resume()` completes an older charged order without another payment prompt. For a time-limited pass, set the product’s `duration_days` and read the active grant’s `expiresAt` in `timedAccess`. A new player-confirmed purchase extends access. Keep consumables and provider work on the custom server-side settle/refund flow below.
+**1. Upload the catalog (once, and again whenever products change).** Only the service owner can do this, with their creator token (a `usion_sk_…` token with `services:write`, from Service Creator → Agent API Access):
+
+```bash
+curl -X PUT https://mobile.mongolai.mn/commerce/<service_id>/catalog \
+  -H "Authorization: Bearer usion_sk_..." -H "Content-Type: application/json" \
+  -d '{"version": "v1", "products": [
+        {"id": "coins_big", "name": "Big coin pack", "amount": 500, "grants": ["coins:big"]},
+        {"id": "vip_30d", "name": "VIP for 30 days", "amount": 2000, "grants": ["vip"], "duration_days": 30}
+      ]}'
+```
+
+- `id` and each `grants` entry are lowercase (`a-z 0-9 _ . : / -`). `amount` is the price in credits (1 to 1,000,000), set ONLY here. The client never sends a price.
+- `grants` are what the buyer owns after paying. A bundle lists several grants. A product whose grants the buyer already owns can't be bought again (`ALREADY_OWNED`).
+- `duration_days` (1–365) makes it a time-limited pass instead of a permanent item.
+- Changing products needs a NEW `version`. Re-sending the same version with different contents is refused (`CATALOG_VERSION_CONFLICT`).
+
+**2. Sell in the app.** Show `getState().catalog.products` only when `ready` is true. On a purchase button click, call `Usion.commerce.purchase(productId)`. The host shows a wallet confirmation with the catalog price. When the debit commits, the platform records the buyer's ownership and credits the service owner. Render `purchase.owned`, and read `getState().owned` on app launch.
+
+**Who can buy.** Anyone can buy from a published (public) service. A private service sells only to its creator and the people they added, so you can test the shop before publishing. Test purchases spend real wallet credits.
+
+**`SHOP_UNAVAILABLE` means setup, not a code bug:**
+- 404 `This shop is not available`: the service isn't published, or it's private and this player wasn't added.
+- 503 `The shop is not available yet`: no catalog has been uploaded (step 1).
+
+`ready: false` in `getState()` has the same two causes. Hide the shop UI then; don't show a broken buy button.
+
+An unpaid order can be resumed by buying the same product or cancelled through `Usion.commerce.cancel(orderId)`. `Usion.commerce.resume()` completes an older charged order without another payment prompt. For a time-limited pass, read the active grant's `expiresAt` in `timedAccess`. A new player-confirmed purchase extends access. Keep consumables and provider work on the custom server-side settle/refund flow below.
 
 ### Charging safely (idempotency + recovery)
 
