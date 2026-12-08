@@ -2,6 +2,7 @@
 """Scoped registry helper. Never deploy this private skill with a game."""
 import argparse
 import json
+import os
 import hashlib
 import io
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
@@ -15,7 +16,7 @@ from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 BASE = 'https://agents.usions.com/v1'
 FIELDS = ('id', 'name', 'iframe_url', 'image', 'is_published', 'visibility',
-          'tags', 'game_config', 'realtime', 'leaderboard')
+          'tags', 'game_config', 'realtime', 'leaderboard', 'daily_reminder')
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -142,6 +143,10 @@ def main():
     upload.add_argument('bundle', type=Path, help='Game-only directory, ZIP or single HTML file')
     upload.add_argument('--output', type=Path, help='Save the hosting receipt for registration')
     sub.add_parser('deployment').add_argument('id')
+    secret = sub.add_parser('notify-secret', help='Make a new server notification key (old one stops working)')
+    secret.add_argument('id')
+    secret.add_argument('--output', type=Path, required=True,
+                        help='Private env file for YOUR game server; written with mode 600, never printed')
     args = parser.parse_args()
     if args.command == 'check-hosting':
         print(json.dumps(check_hosting(json.loads(args.receipt.read_text())), indent=2))
@@ -168,6 +173,8 @@ def main():
         method, route = 'POST', '/games/uploads'
     elif args.command == 'deployment':
         route = '/games/uploads/' + quote(args.id, safe='')
+    elif args.command == 'notify-secret':
+        method, route = 'POST', '/games/' + quote(args.id, safe='') + '/notify-secret'
     try:
         status, data = request(method, route, token, payload, public, content_type)
     except HTTPError as exc:
@@ -189,6 +196,16 @@ def main():
                           'client': 'UsionsRegistryHelper/1.0',
                           'next_step': 'Check outbound HTTPS capability. Reconcile registration with list before retrying; identical uploads are idempotent.'}), file=sys.stderr)
         return 1
+    if args.command == 'notify-secret':
+        value = data.get('secret') if isinstance(data, dict) else None
+        if not isinstance(value, str) or len(value) < 16:
+            raise ValueError('Unexpected API response')
+        fd = os.open(args.output, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, 'w') as handle:
+            handle.write(f"USION_SERVICE_ID={data.get('service_id', args.id)}\nUSION_NOTIFY_SECRET={value}\n")
+        print(json.dumps({'http_status': status, 'service_id': data.get('service_id'), 'key_id': data.get('key_id'),
+                          'saved_to': str(args.output), 'note': 'Previous key no longer works. Never put this file in the game bundle.'}, indent=2))
+        return 0
     if args.command in ('upload', 'deployment'):
         result = clean(data, token)
         if args.command == 'upload' and args.output:

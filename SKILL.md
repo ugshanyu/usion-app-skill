@@ -188,13 +188,17 @@ builds flagged/rejected):
   (or `onAction`) handlers — register these UP FRONT, even on a `'single'`
   launch, since the host can promote a solo game to multiplayer mid-session
   (handle `Usion.game.onRoomAssigned`; see Step 4).
-- Money moves only through `Usion.wallet.requestPayment` or `Usion.commerce` —
-  never invent custom payment flows. ⚠️ A plain `requestPayment` is an ESCROW
-  HOLD: if nothing settles it, the user is auto-refunded after 72h and you earn
-  nothing. No server + instant goods (hints, lives, coins) → pass
-  `{ autoSettle: true }` (SDK ≥ 2.44). Permanent items / N-day passes →
-  `Usion.commerce`. Server work that can fail → settle on success, refund on
-  failure. See "Which way to charge" in the SDK reference.
+- Money moves only through the Usion wallet or `Usion.commerce` — never invent
+  custom payment flows. To sell something used up and delivered at once (coins,
+  hints, lives) with no server: `Usion.wallet.pay(amount, reason)` when
+  `Usion.wallet.canPay()` (a final sale, the creator is paid at once), otherwise
+  `requestPayment(amount, reason, { autoSettle: true })` (SDK ≥ 2.44; the SDK
+  settles right after the charge). Pick-your-amount support:
+  `Usion.wallet.donate()`. Permanent items / N-day passes → `Usion.commerce`.
+  ⚠️ A plain `requestPayment` is an ESCROW HOLD: if nothing settles it, the
+  user is auto-refunded after 72h and you earn nothing. Server work that can
+  fail → settle on success, refund on failure. See "Which way to charge" in the
+  SDK reference.
 - Do NOT build room codes, invite/share UIs, matchmaking UIs, or wager
   pickers — the platform owns those (rooms, matchmaking, `game_invite` chat
   flow). Your game receives `config.roomId` and `config.playerIds` already set.
@@ -212,7 +216,7 @@ strings to one locale.
 Quick map of what the platform offers (full signatures in the SDK reference):
 
 - **Identity**: `Usion.user.getId/getName/getAvatar/getProfile`
-- **Money**: `Usion.wallet.getBalance/hasCredits/requestPayment/settle/refund/onBalanceChange` — every `requestPayment` must end settled (`autoSettle: true` with no server, or your server settles) or it auto-refunds in 72h (SDK reference → "Which way to charge")
+- **Money**: `Usion.wallet.getBalance/hasCredits/requestPayment/settle/refund/onBalanceChange` — every `requestPayment` must end settled (`autoSettle: true` with no server, or your server settles) or it auto-refunds in 72h (SDK reference → "Which way to charge"). Selling without a server: `Usion.wallet.canPay()/pay(amount, reason)` — a final sale, the creator is paid at once (SDK ≥ 2.44). Donations: `Usion.wallet.canDonate()/donate({amount?})` opens the Usions Donate window (SDK ≥ 2.44)
 - **Durable storage** (per user, per app): `Usion.storage.get/set/remove/clear/keys` is database-backed, survives logout/reinstall/device changes, and keeps a device-local offline cache (512 KB/value); `Usion.fileStorage` remains device-local for base64 blobs
 - **Cloud KV** (server-persisted, cross-device): `Usion.cloud.get/set/remove/keys` + shared per-app bucket `Usion.cloud.shared.*` with atomic `shared.incr` — 64 KB/value, 200 keys & 1 MB/bucket, 60 ops/min. `Usion.cloud.friends.*` holds small values your accepted friends can read (`list(key)` → friends' values) — "what did my friends pick" without your own server
 - **Multiplayer**: `Usion.game.connect/join/action/realtime` + `on*` handlers; netcode helpers (interpolation, prediction, delta snapshots, lockstep, WebRTC mesh, WebTransport, `Usion.netcode.createInterestGrid` AOI spatial hash). World rooms (SDK ≥ 2.23): tag `world` + `Usion.game.joinWorld()` for drop-in/drop-out rooms with backfill — up to 200 players direct/hosted, 32 on the platform relay; hosted mode (`realtime.connection_mode: "hosted"` + a one-file server bundle the platform runs) — see the multiplayer reference

@@ -20,6 +20,7 @@ If anything here disagrees with the source, the source wins.
 3. [Storage (durable)](#storage-durable) · [File storage](#file-storage) · [Cloud KV](#cloud-kv-server-persisted)
 4. [Game (multiplayer)](#game-multiplayer)
 5. [Lobby](#lobby) · [Matchmaking](#matchmaking) · [Leaderboard](#leaderboard)
+   · [Achievements](#achievements-sdk--245)
    · [Voice](#voice-usioncall-sdk--235)
 6. [Chat](#chat) · [Bot](#bot)
 7. [Results, sharing, misc root methods](#results-sharing-misc)
@@ -193,6 +194,8 @@ Credits only — never move money any other way.
 Usion.wallet.getBalance()                       // Promise<number> (cached, refreshed on BALANCE_UPDATE)
 Usion.wallet.getBalance({fresh: true})          // bypass the cache — after server-side settles/refunds
 Usion.wallet.hasCredits(amount)                 // Promise<boolean>
+Usion.wallet.pay(amount, reason, opts?)         // final sale, creator paid now — no server (SDK ≥ 2.44)
+// → Promise<{paid: true, amount, transactionId, newBalance?}>; check canPay() first
 Usion.wallet.requestPayment(amount, reason, opts?)
 // opts: { idempotencyKey?, autoSettle? }
 // → Promise<{success, newBalance?, receiptToken?, transactionId?, settled?}>
@@ -201,13 +204,16 @@ Usion.wallet.requestPayment(amount, reason, opts?)
 Usion.wallet.settle(receiptToken)               // SDK ≥ 2.44 — finish a held charge (idempotent)
 Usion.wallet.refund(receiptToken)               // SDK ≥ 2.44 — give a held charge back (idempotent)
 Usion.wallet.onBalanceChange(cb)                // cb(balance)
+Usion.wallet.canDonate()                        // boolean — show a "Support" button only when true (SDK ≥ 2.44)
+Usion.wallet.donate({ amount? })                // Promise<{donated: true, amount, transactionId, newBalance?}>
 ```
 
 ### Which way to charge — pick ONE
 
 | What you sell | Use |
 |---|---|
-| Something used up, delivered instantly in the app (hint, extra life, coins, paid reading/report, power-up) and you have **no server** | `requestPayment(amount, reason, { idempotencyKey, autoSettle: true })` — SDK ≥ 2.44 |
+| Something used up, delivered instantly in the app (hint, extra life, coins, paid reading/report, power-up) and you have **no server** | `Usion.wallet.pay(amount, reason)` when `Usion.wallet.canPay()` (a final sale, below); otherwise `requestPayment(amount, reason, { idempotencyKey, autoSettle: true })` — SDK ≥ 2.44 |
+| Any-amount support / tips | `Usion.wallet.donate()` (below) |
 | Something kept forever (skin, level pack, remove ads) or a pass for N days | `Usion.commerce.purchase(productId)` (needs an uploaded catalog, below) |
 | Work your **server** does that can fail (AI generation, long jobs) | `requestPayment` without `autoSettle`; your server settles on success, refunds on failure |
 
@@ -235,9 +241,71 @@ try {
 - If delivery itself can fail after the charge, call
   `Usion.wallet.refund(receiptToken)` instead of keeping the money.
 
+### Selling without a game server: `Usion.wallet.pay` (SDK ≥ 2.44)
+
+`Usion.wallet.pay(amount, reason)` sells something for a fixed price. The
+player confirms in the usual payment window and the money goes **straight to
+the creator's wallet** (the platform keeps 10%): no server, no receipt, nothing
+to settle, nothing refunded later. It works for anything — bought once (an
+unlock) or again and again (coins, hints, lives). Usions does not remember what
+was bought: give the item when `pay` resolves and save it yourself
+(`Usion.cloud` keeps it across phones).
+
+```javascript
+if (Usion.wallet.canPay()) showShop();                // false outside a host and on older app builds
+buyHints.onclick = async () => {
+  try {
+    await Usion.wallet.pay(100, '3 hints');            // whole credits, 1–1,000,000; reason ≤ 200 chars
+    hints += 3;
+    await Usion.cloud.set('hints', hints);             // keep it on every phone
+  } catch (e) {
+    if (e.code !== 'CANCELLED') showError(e.message);  // PAYMENT_FAILED: e.g. not enough credits
+  }
+};
+```
+
+Resolves `{paid: true, amount, transactionId, newBalance?}`. Rejects with
+`UNSUPPORTED` (`canPay()` is false), `CANCELLED` (the player closed the
+window), `INVALID_INPUT` (bad amount or empty reason) or `PAYMENT_FAILED` (see
+`message`). Pass `{ idempotencyKey }` to make a retry charge at most once. A
+sale is final — there is no automatic refund — so give the item right away.
+On a host where `canPay()` is false, sell the same thing with
+`requestPayment(..., { autoSettle: true })` instead.
+
+### Donations without a game server (SDK ≥ 2.44)
+
+`Usion.wallet.donate()` opens the Usions Donate window — the same one as the
+❤️ in the game header. The player picks the amount (`amount` only pre-fills
+it, a whole number 1–10,000,000), may add a note, and confirms. The money goes
+**straight to the creator's wallet** (the platform keeps 5%): no server, no
+receipt, nothing to settle, nothing refunded later. Use it for tips / "support
+the developer"; use `Usion.commerce` when the player buys something.
+
+```javascript
+if (Usion.wallet.canDonate()) showSupportButton();   // false on old hosts and for the app's creator
+supportButton.onclick = async () => {
+  try {
+    const { amount } = await Usion.wallet.donate({ amount: 1000 });
+    showThanks(amount);                              // what the player actually gave
+  } catch (e) {
+    if (e.code !== 'CANCELLED') console.warn(e.code); // closed the window = CANCELLED
+  }
+};
+```
+
+Rejects with `UNSUPPORTED` (`canDonate()` is false), `CANCELLED`,
+`NOT_AUTHENTICATED` (a web guest who did not log in), `PERMISSION_DENIED` (the
+creator's own app), `INVALID_INPUT` (bad `amount`) or `REQUEST_TIMEOUT` (10
+min). One call opens one window and donates at most once; calling again while
+it is open returns the same promise. The result comes from the host, so a
+"supporter" badge you show from it is a thank-you, not proof — anything worth
+protecting belongs in a `Usion.commerce` product.
+
 ### In-game purchases without a game server
 
 With SDK 2.43 or later, use `Usion.commerce` with a Usions commerce catalog. The shop has two steps, and both are required:
+
+The creator can also set items and prices without code in the service editor (edit the saved game or app → More settings → **Shop**); it uploads the same catalog. The editor makes each item's id from its name on first save and never changes it.
 
 **1. Upload the catalog (once, and again whenever products change).** Only the service owner can do this, with their creator token (a `usion_sk_…` token with `services:write`, from Service Creator → Agent API Access):
 
@@ -347,9 +415,12 @@ POST https://mobile.mongolai.mn/wallet/receipt/verify-pending
   `/settle` on success, `/refund` on failure. Persist the `receiptToken` with
   the job so a crash between "work done" and "settle" can be retried — the
   endpoints are idempotent, so replaying is always safe.
-- **No server at all?** Pass `autoSettle: true` (SDK ≥ 2.44) — the SDK settles
-  right after the charge. Never call `requestPayment` without either
-  `autoSettle` or a server that settles: every such charge auto-refunds.
+- **No server at all?** Sell with `Usion.wallet.pay()` when `canPay()`, or pass
+  `autoSettle: true` (SDK ≥ 2.44) — the SDK settles right after the charge.
+  Take any-amount support with `Usion.wallet.donate()`, or use `Usion.commerce`
+  when Usions should keep track of what each player owns. Never call
+  `requestPayment` without either `autoSettle` or a server that settles: every
+  such charge auto-refunds.
 
 ```javascript
 // Client (instant-delivery pattern):
@@ -506,6 +577,8 @@ Usion.game.reportResult(result)   // 2–8 player match end → result cards (SD
 //   result = {winnerId | draw, standings?, scores?, displayScore?, metric?}. Host-auth, call once.
 //   Started in a GROUP CHAT → one ranked card in that group; otherwise → DM cards.
 //   standings = finishing order, best first (SDK ≥ 2.27). See "Match result cards" under Leaderboard.
+Usion.game.setReady(ready = true)  // Promise<{ok, ready, ready_ids}> — ready flag on the room (SDK ≥ 2.46)
+Usion.game.getReady()             // Promise<{ok, ready, ready_ids}> — restore your Ready button on reopen
 Usion.game.invite(opts?)          // open host friend/group picker → fill your room (SDK ≥ 2.19)
 //   Promise<{success, roomId, invited[]}>. Recent chats + username search + your groups,
 //   multi-select; each pick gets a game-invite card; tappers join THIS room → onPlayerJoined.
@@ -1082,6 +1155,86 @@ Usion.game.reportResult({
 - Each card is stored for 30 days as well as emitted live, so a player who was
   offline (or reconnecting) when you reported still finds it in the DM.
 
+### Ready-up (`Usion.game.setReady` / `getReady`, SDK ≥ 2.46)
+
+A game with a pre-match "Ready" step should store it on the room instead of in
+its own memory:
+
+```js
+readyButton.onclick = async () => {
+  const { ready_ids } = await Usion.game.setReady(!iAmReady);  // gc:ready
+  iAmReady = ready_ids.includes(Usion.user.getId());
+};
+// After joining (also when the player comes back from the chat):
+const { ready } = await Usion.game.getReady();                // gc:ready_state
+showReady(ready);
+```
+
+- The flag lives on the room seat: going back to the chat and reopening the
+  game keeps the seat and the flag. The chat invite card shows every player who
+  opened the game as an avatar, with a green check when ready.
+- Only seated players can set it, only in a room of this game, never after the
+  room finished (`NOT_PARTICIPANT`, `PERMISSION_DENIED`, `INVALID_STATE`).
+- While the platform is still rolling it out, a room may answer
+  `UNSUPPORTED`: keep your own Ready button working from game messages and
+  treat the platform flag as a bonus (catch the rejection; never block on it).
+- Works in platform and direct mode (it rides the backend channel). Tell your
+  own peers about readiness through your game messages as before; the platform
+  flag is what survives a reopen and what the card shows.
+- Clear it (`setReady(false)`) when your match starts if your game reuses the
+  room for another round.
+- Players can join a room that is already `playing` while a seat is free (an
+  invite tap seats them; `onPlayerJoined` fires for everyone). If your game
+  can't take a late player, keep them watching until the next round.
+
+## Achievements (SDK ≥ 2.45)
+
+Badges your app awards **the current player**; they show on the player's
+Usions profile (Achievements tab, with your app's icon and name). No
+permission prompt, no server, no registry setup — any app can call it.
+
+```javascript
+// At the moment the player earns it (e.g. first win, level 10, 100 coins).
+try {
+  const { unlocked, achievement } = await Usion.achievements.unlock({
+    id: 'first_win',                  // stable, 1-64 of a-z 0-9 _ . - (starts with a letter/digit)
+    title: 'First win',               // ≤ 40 chars, shown on the profile
+    description: 'Win your first match', // optional, ≤ 120 chars
+    icon: '🏆',                        // optional: ONE emoji, or an https:// image URL
+  });
+  if (unlocked) showBadgeToast(achievement.title); // false = they already had it
+} catch (err) {
+  // INVALID_INPUT, LIMIT_REACHED, RATE_LIMITED, NOT_AUTHENTICATED, SERVICE_NOT_FOUND
+}
+
+// Draw your own trophy room from the platform's record (newest first).
+const mine = await Usion.achievements.list();
+// [{ id, title, description, icon, earned_at }]
+```
+
+Rules:
+- **Idempotent.** Calling `unlock` again for a badge the player has resolves
+  `{ unlocked: false, achievement }` with the FIRST award — safe to call on
+  every win; show your "new badge" moment only when `unlocked` is true.
+- **The first definition is kept forever.** The `title` / `description` /
+  `icon` sent the first time anyone earns a badge id are what everyone sees;
+  later calls can't rename it. Pick ids and titles you won't want to change —
+  a renamed badge needs a NEW id.
+- **Caps:** 50 different badges per app (`LIMIT_REACHED` after that) and 20
+  NEW badges per person per app per UTC day (`RATE_LIMITED`). Design a small,
+  meaningful set (5-20), not one per level.
+- **Icons:** one short emoji (no letters/digits) or an `https://` image URL
+  (≤ 500 chars, upload it to your own host or the platform first). Anything
+  else is dropped and the badge shows without an icon.
+- **Ids** are lower-cased; validate locally — bad ids/empty titles reject
+  `INVALID_INPUT` before anything is sent.
+- **Guests can't earn badges.** A logged-out web visitor's `unlock` rejects
+  `NOT_AUTHENTICATED` (or the host asks them to log in) — keep playing, never
+  block the game on it. Badges only ever land on the signed-in caller; you
+  cannot award one to another player.
+- Rides the backend channel (`gc:achievement_unlock` / `gc:achievements`); the
+  host sets `service_id`. `@usions/devkit` emulates both with the same rules.
+
 ## Chat
 
 Host shows confirmation dialogs — apps can't message silently.
@@ -1228,8 +1381,10 @@ Usion.notify.isMuted()                     // Promise<boolean>
 ### Daily reminders (REST, no new SDK method)
 
 The platform can deliver one daily reminder while an opted-in app is closed.
-The owner first configures `daily_reminder` through the existing service
-registration/update API:
+The owner first configures `daily_reminder` on the service — with a game token
+through `POST`/`PUT https://agents.usions.com/v1/games[/{id}]` (see
+external-agent-release.md), otherwise through
+`POST /registry/services/register` / `PUT /registry/services/my/{id}`:
 
 ```json
 {"enabled":true,"hour_utc":0,"minute_utc":0,"default_locale":"en",
@@ -1241,8 +1396,10 @@ Hours/minutes are UTC (0–23 / 0–59). There are at most 16 locale keys, each
 2–20 characters such as `en`, `mn`, or `en-US`; the default locale must have a
 message when enabled. Title/body limits are 80/200 characters, both nonblank;
 `path` is a safe relative in-app path, at most 512 characters. Explicit `null`
-or `enabled:false` turns the service capability off. Only published public
-services with valid enabled configuration can accept new subscriptions.
+or `enabled:false` turns the service capability off. A valid enabled
+configuration accepts new subscriptions on a published public service, and on a
+private service only from its creator and the testers they added (so you can
+try reminders before going public). Unknown keys are rejected with 422.
 
 The mini-app uses its **current** `Usion.user.getToken()` and its own
 `Usion.config.serviceId` / `apiUrl` for these authenticated REST calls:
@@ -1951,7 +2108,7 @@ WORLD_FULL, NOT_AUTHORITY, NOT_AUTHENTICATED, JOIN_TIMEOUT, CONNECT_TIMEOUT, INI
 MATCH_TIMEOUT, STATE_TOO_LARGE, INVALID_STATE, STALE_STATE, INVALID_NEXT_TURN,
 INVALID_INPUT, NOT_FOUND, QUOTA_EXCEEDED, VALUE_TOO_LARGE, LOBBY_FULL,
 LOBBY_CLOSED, CONFLICT, RATE_LIMITED, REQUEST_TIMEOUT, QUEUE_FULL, CANCELLED,
-SUPERSEDED, UNSUPPORTED, UNKNOWN`, plus the voice codes (`VOICE_*`, see
+SUPERSEDED, UNSUPPORTED, LIMIT_REACHED, SERVICE_NOT_FOUND, UNKNOWN`, plus the voice codes (`VOICE_*`, see
 [Voice](#voice-usioncall-sdk--235)). `RATE_LIMITED` carries `err.retryAfter`
 (seconds until the window resets). You rarely need to HANDLE `NOT_IN_ROOM` —
 the SDK auto-rejoins and retries the action for you.

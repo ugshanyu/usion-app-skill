@@ -83,8 +83,7 @@ Distinguish DNS failure, connection/TLS failure, timeout, unauthenticated 401 an
 do not request a replacement based on the expected token-free preflight 401.
 Report the URL, client, status and sanitized diagnostic when blocked.
 Do not silently try other auth families. This token grants only `games:upload`, `games:read`, `games:create`, and
-`games:update`. It cannot delete games, mint credentials, rotate notification
-secrets, create bots/apps/skills, or access chat/wallet/admin APIs. Calling the old
+`games:update`. It cannot delete games, mint API credentials, create bots/apps/skills, or access chat/wallet/admin APIs. Calling the old
 backend URL does not bypass these restrictions. It is not a player login and does not authenticate two test players.
 
 Use `python3 scripts/registry.py list` from this skill directory. It reads the
@@ -170,8 +169,9 @@ another listing. Storage failures return 503 and never claim success. HTTP 413
 means reduce file size, 422 means fix the bundle, 429 means wait for the quota.
 Do not work around quota by minting more credentials. Only the following routes exist on the gateway: `POST /v1/games/uploads`,
 `GET /v1/games/uploads/{deployment_id}`, `GET /v1/games`, `POST /v1/games`,
-`GET /v1/games/{id}`, and `PUT /v1/games/{id}`. All require the corresponding
-token scope. Status and listing are owner-only. Publish/unpublish an owned game
+`GET /v1/games/{id}`, `PUT /v1/games/{id}`, and
+`POST /v1/games/{id}/notify-secret` (server notification key, see below). All
+require the corresponding token scope. Status and listing are owner-only. Publish/unpublish an owned game
 using PUT with `is_published`; deletion is intentionally unavailable.
 Registration is separate and must succeed before saying the game is on Usions.
 
@@ -235,6 +235,33 @@ multiplayer tags, capacity (returned under game_config), realtime configuration,
 and leaderboard settings. Then open it from the actual Usions host. A 201 alone
 does not prove listing visibility or gameplay. Preserve the returned ID; do not
 invent a Usions launch-link format—copy the actual host's share link when available.
+
+### Notifications: daily reminder and server key
+
+Both work with this token, on games you own.
+
+- **Daily reminder** — send `daily_reminder` in `POST /v1/games` or
+  `PUT /v1/games/{id}` (shape and rules: sdk-reference "Daily reminders"):
+
+  ```json
+  {"daily_reminder": {"enabled": true, "hour_utc": 12, "minute_utc": 0,
+    "default_locale": "mn",
+    "messages": {"mn": {"title": "Өнөөдрийн сорил бэлэн", "body": "Шинэ зорилго гарлаа."}},
+    "path": "/daily"}}
+  ```
+
+  Unknown keys (`time`, `locale`, a top-level `title`) are a 422. `null` or
+  `{"enabled": false}` turns it off. Players still opt in inside the game
+  after the permission dialog; nobody is subscribed automatically. A private
+  game accepts subscriptions from you and the testers in `allowed_usernames`
+  only; a public game once published.
+- **Server notification key** — only needed when your OWN server notifies a
+  player (`POST /services/{id}/notify`, see publishing.md). Make it with
+  `python3 scripts/registry.py notify-secret GAME_ID --output /private/path/notify.env`
+  (wire: `POST /v1/games/{id}/notify-secret`). The key is returned once and
+  written to that file (mode 600), never printed. Every call makes a new key
+  and the previous one stops working at once, so update your server in the
+  same step. Never put the key in the game bundle or browser code.
 
 ## 6. Real-host acceptance gate
 

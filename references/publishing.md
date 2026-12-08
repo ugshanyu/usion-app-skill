@@ -220,8 +220,11 @@ Body    {"user_id": "...", "title": "...", "body": "...", "path": "/optional/in-
     dies immediately.
   - **Mobile-user path** (Service Creator UI with a real login, or a legacy
     non-skill service integration token): mint/rotate via
-    `POST /registry/services/my/{id}/notify-secret`. Restricted game-agent tokens
-    cannot call this endpoint.
+    `POST /registry/services/my/{id}/notify-secret`, or the **Server notification
+    key** row when editing a saved service in Service Creator (web + mobile).
+  - **Game-agent token** (`games:*` scopes, the default Service Creator token):
+    `POST https://agents.usions.com/v1/games/{id}/notify-secret` on a game you
+    own, or `scripts/registry.py notify-secret GAME_ID --output FILE`.
   - **Seed script** (`KLING_NOTIFY_SECRET` → `seed_*.py`) for first-party
     services that set it explicitly.
 - **Scope/limits:** identical to `Usion.notify` — only that service's user,
