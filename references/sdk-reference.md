@@ -1481,10 +1481,11 @@ Usion.shareToFeed('text', {          // SDK >= 2.33; News Feed post + link back 
   text, path?, requestId?, image? | video? | videoReceipt? | audio?   // one media at most; no cards
 })                                   // Promise<{success: true, postId}>; host confirms every time
 Usion.canShareToUsionsStory()        // SDK >= 2.40; true only on hosts that can confirm Usions Story shares
-Usion.shareToUsionsStory({           // SDK >= 2.40; picture to the player's Usions Story + app chip
-  image, text?, path?, requestId?
+Usion.shareToUsionsStory({           // SDK >= 2.40; picture and/or text to the player's Usions Story + app chip
+  image?, text?, path?, requestId?   // image or text required; text-only needs canShareToUsionsStory('text') (>= 2.49)
 })                                   // Promise<{success: true, storyId}>; host confirms every time
 Usion.openApp(serviceId, path?)      // SDK >= 2.33; open an app (or yourself) at an in-app path
+Usion.openRoom()                     // SDK >= 2.48; call from a button tap; open this app's official room → {opened, roomId?} | {opened:false, reason: 'NO_ROOM'|'UNAVAILABLE'|'UNSUPPORTED'}; never rejects
 Usion.createLink(path?)              // SDK >= 2.41; 'https://usions.com/s/<serviceId><path>' — opens THIS app at path for anyone
 Usion.shareLink(path?, {text?, title?}) // SDK >= 2.41; share sheet with that link → {success, url, method?, cancelled?}
 Usion.download(url, filename?, {     // SDK >= 2.29
@@ -1756,10 +1757,17 @@ storyButton.onclick = async () => {
   `UNSUPPORTED` without asking the host.
 - **The host shows a confirm sheet every time** — nothing is posted silently,
   and there is no permission to request first. Call it only from a visible tap.
-- `image` is required: a `data:image/(png|jpeg|webp);base64,…` URL, ≤ 5 MB
-  decoded; a portrait 1080×1920 picture fills the story best. `text` is an
-  optional caption drawn on the story (trimmed, ≤ 250 characters). `path` uses
-  the app-link rules above. Bad input is rejected locally (`INVALID_INPUT`).
+- `image`: a `data:image/(png|jpeg|webp);base64,…` URL, ≤ 5 MB decoded; a
+  portrait 1080×1920 picture fills the story best. `text` (trimmed, ≤ 250
+  characters) is the caption on the picture. An image or text is required.
+  `path` uses the app-link rules above. Bad input is rejected locally
+  (`INVALID_INPUT`).
+- **Text-only story (SDK ≥ 2.49):** leave `image` out —
+  `Usion.shareToUsionsStory({ text: 'Can you beat 42?', path: '/level/12' })`
+  posts the text big on a plain story background, like a typed story. Only
+  when `Usion.canShareToUsionsStory('text')` is true (newer app builds);
+  otherwise it rejects `UNSUPPORTED`, so fall back to drawing the text onto a
+  picture.
 - **Public (listed) apps only** — private/unlisted apps get
   `PERMISSION_DENIED`; guests get `NOT_AUTHENTICATED`.
 - **Limits:** 5 per minute and 30 per day per user per app (`RATE_LIMITED`).

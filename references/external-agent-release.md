@@ -169,8 +169,9 @@ another listing. Storage failures return 503 and never claim success. HTTP 413
 means reduce file size, 422 means fix the bundle, 429 means wait for the quota.
 Do not work around quota by minting more credentials. Only the following routes exist on the gateway: `POST /v1/games/uploads`,
 `GET /v1/games/uploads/{deployment_id}`, `GET /v1/games`, `POST /v1/games`,
-`GET /v1/games/{id}`, `PUT /v1/games/{id}`, and
-`POST /v1/games/{id}/notify-secret` (server notification key, see below). All
+`GET /v1/games/{id}`, `PUT /v1/games/{id}`,
+`POST /v1/games/{id}/notify-secret` (server notification key, see below), and
+`POST /v1/games/{id}/room` (the game's official room, see below). All
 require the corresponding token scope. Status and listing are owner-only. Publish/unpublish an owned game
 using PUT with `is_published`; deletion is intentionally unavailable.
 Registration is separate and must succeed before saying the game is on Usions.
@@ -262,6 +263,13 @@ Both work with this token, on games you own.
   written to that file (mode 600), never printed. Every call makes a new key
   and the previous one stops working at once, so update your server in the
   same step. Never put the key in the game bundle or browser code.
+- **Official room** — the game's own verified chat room in Usions Rooms (name
+  and picture are the game's, you are its admin). Add `"create_room": true` to
+  the `POST /v1/games` body, or run
+  `python3 scripts/registry.py room GAME_ID` (wire: `POST /v1/games/{id}/room`;
+  safe to repeat — the second call returns the same room). Needs the game's
+  icon. A private game's room stays out of the room list until the game is
+  public. Players get there from the game with `Usion.openRoom()`.
 
 ## 6. Real-host acceptance gate
 

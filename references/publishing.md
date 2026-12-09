@@ -77,6 +77,7 @@ POST /v1/games                 # register a game from your own upload
 GET  /v1/games                 # list owned games
 GET  /v1/games/{id}            # owned-game status
 PUT  /v1/games/{id}            # update metadata/URL/publish state
+POST /v1/games/{id}/room       # the game's official room (create or get)
 ```
 
 Use `scripts/registry.py`; see external-agent-release.md for the full sequence.
@@ -86,6 +87,23 @@ Register body: `{name, description, service_type: "game", iframe_url, image,
 cost, tags, is_published, realtime?, multiplayer?, max_players?, genre?, sdk?,
 leaderboard?, visibility?, allowed_usernames?, header_theme?}`. Platform
 multiplayer is supported; custom servers/webhooks and unknown fields are rejected.
+
+**Official room (the game's own chat room):** every game can have ONE
+official room in Usions Rooms — a public chat room for its players, shown with
+a verified check. Its name and picture are always the game's (they follow a
+rename or a new icon; nobody can edit them on the room) and you, the game's
+creator, are its admin. Make it in the same call as registration with
+`"create_room": true` in the `POST /v1/games` body — the response then has
+`official_room: {room_id, created, name, avatar, listed}` (or
+`{error}`: a room problem never fails the registration) — or later with
+`POST /v1/games/{id}/room` (`python3 scripts/registry.py room GAME_ID`), which
+creates it the first time and returns the same room after that. The game needs
+an icon (`image`) first (422 `GAME_HAS_NO_ICON`). While the game is private
+the room exists but stays out of the room list (`listed: false`); it appears
+once the game is public. In the app, the creator can also make it on Create
+room by picking the game. Inside the game, `Usion.openRoom()` takes the player
+there (SDK ≥ 2.48). A service registered through the general registry
+(`usion_sk_` with `services:write`) uses `POST /registry/services/my/{id}/room`.
 
 **Explore category (games):** `genre` is `strategy` (think: puzzle, cards,
 board, turn-based, quiz) or `action` (react: shooters, racing, arcade, sports,

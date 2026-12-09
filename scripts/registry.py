@@ -143,6 +143,7 @@ def main():
     upload.add_argument('bundle', type=Path, help='Game-only directory, ZIP or single HTML file')
     upload.add_argument('--output', type=Path, help='Save the hosting receipt for registration')
     sub.add_parser('deployment').add_argument('id')
+    sub.add_parser('room', help="Make (or get) the game's official room").add_argument('id')
     secret = sub.add_parser('notify-secret', help='Make a new server notification key (old one stops working)')
     secret.add_argument('id')
     secret.add_argument('--output', type=Path, required=True,
@@ -175,6 +176,8 @@ def main():
         route = '/games/uploads/' + quote(args.id, safe='')
     elif args.command == 'notify-secret':
         method, route = 'POST', '/games/' + quote(args.id, safe='') + '/notify-secret'
+    elif args.command == 'room':
+        method, route = 'POST', '/games/' + quote(args.id, safe='') + '/room'
     try:
         status, data = request(method, route, token, payload, public, content_type)
     except HTTPError as exc:
