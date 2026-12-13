@@ -85,14 +85,26 @@ No delete, secret rotation, token creation, bot/skill/app management or player
 login is available. New iframe_url values must match your own hosting receipt.
 Register body: `{name, description, service_type: "game", iframe_url, image,
 cost, tags, is_published, realtime?, multiplayer?, max_players?, genre?, sdk?,
-leaderboard?, visibility?, allowed_usernames?, header_theme?}`. Platform
+leaderboard?, visibility?, allowed_usernames?, header_theme?, kid_safe?}`. Platform
 multiplayer is supported; custom servers/webhooks and unknown fields are rejected.
+
+**Safe for under 16 (`kid_safe`):** every new service answers one yes/no:
+is it suitable for people under 16? People under 16 see and open only
+`kid_safe: true` services (lists, search, GameTok, detail, iframe token, rooms,
+matchmaking, voice and the daily game push); for them anything else is "not
+found" / *"This game isn't available for your age."* The general registry
+(`POST /registry/services/register`) requires it (422 without it); the game
+token API above treats an omitted answer as `false`. Change it later with an
+update (`PUT`, `"kid_safe": true|false`).
 
 **Official room (the game's own chat room):** every game can have ONE
 official room in Usions Rooms — a public chat room for its players, shown with
 a verified check. Its name and picture are always the game's (they follow a
 rename or a new icon; nobody can edit them on the room) and you, the game's
-creator, are its admin. Make it in the same call as registration with
+creator, are its admin. **It is made automatically the first time the game
+is listed publicly** (once — if you delete it, it doesn't come back); send
+`"create_room": false` (or `"auto_room": false`, also on `PUT`) to say no.
+To make it right away, even while the game is private, register with
 `"create_room": true` in the `POST /v1/games` body — the response then has
 `official_room: {room_id, created, name, avatar, listed}` (or
 `{error}`: a room problem never fails the registration) — or later with
