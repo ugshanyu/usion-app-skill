@@ -1893,8 +1893,12 @@ is allowed.
 5. **No gambling, and no promoting it.** Nobody may stake credits or money on an
    outcome or win anything of real value by chance. No ads, links or invitations
    to betting or casino sites, and no betting words ("bet", "мөрий", "бооцоо").
-   Casino-style play (slots, roulette, dice) with play money must never sell the
-   play money or let it be cashed out, and is always `kid_safe: false`.
+   **Games of chance use the game's own money only.** In casino-style play
+   (slots, roulette, dice, cards) players may stake only money they got by
+   playing, and it stays inside the game: no real money, no Usions credits, no
+   outside money. Never sell or refill it, not even through the Usions wallet,
+   and never let it be cashed out, sent or exchanged for credits, gifts or
+   anything of real value. These games are always `kid_safe: false`.
 6. **Contests must follow the contest rules below.** Don't start or announce a
    contest that breaks them.
 
@@ -1951,6 +1955,8 @@ meet all six.
 - Paid packs that add to the contest score.
 - An entry fee that goes into the prize pool.
 - Paid random boxes or spins that can help win the prize.
+- A slots, dice or card game where chips are bought with credits, or won chips
+  turn into credits or money.
 - A random draw where buying more gives more chances.
 - Promoting it with betting words ("bet", "мөрий", "бооцоо").
 
