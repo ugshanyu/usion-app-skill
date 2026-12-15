@@ -103,6 +103,7 @@ global object: `window.Usion`.
 | [references/multiplayer.md](references/multiplayer.md) | The app is a multiplayer game — room lifecycle, host-authoritative pattern, netcode helpers |
 | [references/game-engines.md](references/game-engines.md) | The app is a real 2D/3D game — the blessed platform-hosted engine runtimes (Phaser 4 for 2D; three.js for every 3D game, with crashcat physics and GLB models), the exact allowed `<script>` tags and import map, and engine-specific multiplayer wiring |
 | [references/publishing.md](references/publishing.md) | You're deploying/registering the app — hosting paths, service registry, and links to live deployed exemplar apps |
+| [references/stats.md](references/stats.md) | The creator asks how their games are doing: players, plays, play time, earnings, reports, or how they compare with other creators |
 | [references/agent-api.md](references/agent-api.md) | You're an AI agent registering/managing services via the REST API with a creator API key — auth, `POST /services`, capturing the one-time signing secret, rotating it |
 
 For game UI, apply [Minimal game UI inside Usions](references/sdk-reference.md#minimal-game-ui-inside-usions): reuse the host header and prioritize a large playfield with minimal text and controls. This reference is also mirrored into AI Creator’s system prompt.

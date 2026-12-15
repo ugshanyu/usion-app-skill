@@ -82,8 +82,8 @@ Distinguish DNS failure, connection/TLS failure, timeout, unauthenticated 401 an
 403. If a request **with the token** returns 401, check token expiry/revocation;
 do not request a replacement based on the expected token-free preflight 401.
 Report the URL, client, status and sanitized diagnostic when blocked.
-Do not silently try other auth families. This token grants only `games:upload`, `games:read`, `games:create`, and
-`games:update`. It cannot delete games, mint API credentials, create bots/apps/skills, or access chat/wallet/admin APIs. Calling the old
+Do not silently try other auth families. This token grants only `games:upload`, `games:read`, `games:create`,
+`games:update`, and `stats:read` (the creator's dashboard numbers, see [stats.md](stats.md)). It cannot delete games, mint API credentials, create bots/apps/skills, or access chat/wallet/admin APIs. Calling the old
 backend URL does not bypass these restrictions. It is not a player login and does not authenticate two test players.
 
 Use `python3 scripts/registry.py list` from this skill directory. It reads the
@@ -170,8 +170,9 @@ means reduce file size, 422 means fix the bundle, 429 means wait for the quota.
 Do not work around quota by minting more credentials. Only the following routes exist on the gateway: `POST /v1/games/uploads`,
 `GET /v1/games/uploads/{deployment_id}`, `GET /v1/games`, `POST /v1/games`,
 `GET /v1/games/{id}`, `PUT /v1/games/{id}`,
-`POST /v1/games/{id}/notify-secret` (server notification key, see below), and
-`POST /v1/games/{id}/room` (the game's official room, see below). All
+`POST /v1/games/{id}/notify-secret` (server notification key, see below),
+`POST /v1/games/{id}/room` (the game's official room, see below), and the
+read-only `GET /v1/stats` routes in [stats.md](stats.md). All
 require the corresponding token scope. Status and listing are owner-only. Publish/unpublish an owned game
 using PUT with `is_published`; deletion is intentionally unavailable.
 Registration is separate and must succeed before saying the game is on Usions.
@@ -231,7 +232,7 @@ GET /v1/games/{id}            # authenticated owned-game status
 ```
 
 The bundled helper supports `upload`, `deployment`, `check-hosting`, `list`,
-`register`, `update`, and `verify SERVICE_ID`. It makes one
+`register`, `update`, `verify SERVICE_ID`, and `stats`. It makes one
 request per invocation and does not automatically retry writes. Save returned
 service ID immediately. After a timeout/uncertain write response, list services
 and reconcile the outcome before retrying. Fix explicit 422 payload errors;

@@ -11,7 +11,7 @@ import sys
 import socket
 import ssl
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 BASE = 'https://agents.usions.com/v1'
@@ -126,6 +126,25 @@ def check_hosting(receipt):
     return {'status': 'hosted_bytes_verified', 'files_verified': len(receipt['files']), 'gameplay_verified': False}
 
 
+def stats_route(args):
+    if args.competition:
+        return '/stats/competition'
+    if args.creators:
+        route = '/stats/creators'
+    elif args.creator:
+        route = '/stats/creators/' + quote(args.creator, safe='')
+        if args.service:
+            route += '/services/' + quote(args.service, safe='')
+    elif args.service:
+        route = '/stats/services/' + quote(args.service, safe='')
+    else:
+        route = '/stats'
+    query = {'period': args.period}
+    if args.tz:
+        query['tz'] = args.tz
+    return route + '?' + urlencode(query)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
@@ -144,11 +163,21 @@ def main():
     upload.add_argument('--output', type=Path, help='Save the hosting receipt for registration')
     sub.add_parser('deployment').add_argument('id')
     sub.add_parser('room', help="Make (or get) the game's official room").add_argument('id')
+    stats = sub.add_parser('stats', help="The creator's dashboard numbers (read-only)")
+    stats.add_argument('--period', choices=('today', '7d', '30d', 'all'), default='7d')
+    stats.add_argument('--tz', help="Creator's IANA time zone, e.g. Asia/Ulaanbaatar (default UTC)")
+    stats.add_argument('--service', metavar='ID', help='One game or service')
+    view = stats.add_mutually_exclusive_group()
+    view.add_argument('--creators', action='store_true', help='Every creator side by side')
+    view.add_argument('--creator', metavar='ID', help="Another creator's published services")
+    view.add_argument('--competition', action='store_true', help='The contest board')
     secret = sub.add_parser('notify-secret', help='Make a new server notification key (old one stops working)')
     secret.add_argument('id')
     secret.add_argument('--output', type=Path, required=True,
                         help='Private env file for YOUR game server; written with mode 600, never printed')
     args = parser.parse_args()
+    if args.command == 'stats' and args.service and (args.creators or args.competition):
+        parser.error('--service cannot be combined with --creators or --competition')
     if args.command == 'check-hosting':
         print(json.dumps(check_hosting(json.loads(args.receipt.read_text())), indent=2))
         return 0
@@ -178,6 +207,8 @@ def main():
         method, route = 'POST', '/games/' + quote(args.id, safe='') + '/notify-secret'
     elif args.command == 'room':
         method, route = 'POST', '/games/' + quote(args.id, safe='') + '/room'
+    elif args.command == 'stats':
+        route = stats_route(args)
     try:
         status, data = request(method, route, token, payload, public, content_type)
     except HTTPError as exc:
@@ -209,7 +240,9 @@ def main():
         print(json.dumps({'http_status': status, 'service_id': data.get('service_id'), 'key_id': data.get('key_id'),
                           'saved_to': str(args.output), 'note': 'Previous key no longer works. Never put this file in the game bundle.'}, indent=2))
         return 0
-    if args.command in ('upload', 'deployment'):
+    if args.command == 'stats':
+        print(json.dumps({'http_status': status, 'stats': clean(data, token)}, indent=2, ensure_ascii=False))
+    elif args.command in ('upload', 'deployment'):
         result = clean(data, token)
         if args.command == 'upload' and args.output:
             args.output.write_text(json.dumps(result, indent=2) + '\n')

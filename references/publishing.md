@@ -65,8 +65,8 @@ Avoid all five by construction.
 
 Private downloads use **https://agents.usions.com**, with a revocable personal
 `usion_sk_` token valid for at most 30 days. Load it privately from credentials.env.
-Only game upload, registration, owned-game status and owned-game updates are
-allowed. The backend enforces scopes even if callers use another hostname.
+Only game upload, registration, owned-game status, owned-game updates and
+reading the creator's own stats are allowed. The backend enforces scopes even if callers use another hostname.
 Existing non-skill integrations with older credentials are separate; do not use
 their service-management APIs with a game-agent download token.
 
@@ -78,6 +78,7 @@ GET  /v1/games                 # list owned games
 GET  /v1/games/{id}            # owned-game status
 PUT  /v1/games/{id}            # update metadata/URL/publish state
 POST /v1/games/{id}/room       # the game's official room (create or get)
+GET  /v1/stats                 # the creator's dashboard numbers (see stats.md)
 ```
 
 Use `scripts/registry.py`; see external-agent-release.md for the full sequence.
