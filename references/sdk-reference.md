@@ -570,7 +570,7 @@ Usion.game.action(type, data?, opts?)  // Promise<{success, sequence?}> — sequ
 //                      (re)joining clients as current_turn, so turn state survives reconnects
 //   opts.queueOffline: hold the move while disconnected and send it (in order) on reconnect
 //                      (turn-based only — never for realtime, which would replay stale inputs)
-Usion.game.realtime(type, data?)  // fire-and-forget — per-frame state, positions, effects
+Usion.game.realtime(type, data?)  // fire-and-forget, CAN DROP — per-frame state, positions, effects only (never game over / presses)
 Usion.game.requestSync(lastSeq?)  // ask server for full state → onSync (auto-called on reconnect)
 Usion.game.requestRematch()
 Usion.game.forfeit()              // Promise<{success}>

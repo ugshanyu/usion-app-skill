@@ -334,7 +334,8 @@ Mini Golf, Sequence, Ludo). Full detail in
    lifetime leaderboard. Rematches return to the waiting/ready phase.
 5. **2+ players must not lag or glitch.** Host broadcasts at 15–20 Hz on a
    timer (never per rendered frame), guests interpolate instead of snapping,
-   `realtime()` for per-frame state and `action()` for turns, apply exactly
+   `realtime()` for per-frame state and `action()` for turns and anything that
+   must arrive (match end, button presses, votes), apply exactly
    once in the handler (never optimistically *and* on echo), small quantized
    payloads. Verify with `Usion.game.simulateNetwork(...)`.
 6. **Survive every disconnect.** Pause on `onDisconnect` / `onConnectionState`,
@@ -402,11 +403,16 @@ Read [references/multiplayer.md](references/multiplayer.md). The core contract:
   `isMultiplayer()`/`mode` at launch.
 - Host steps the simulation and broadcasts state with
   `Usion.game.realtime('state', {...})`; guests send inputs with
-  `Usion.game.realtime('input', {...})`; host decides the winner and announces
-  `realtime('gameover', { winner_id })`.
-- `action()` is sequenced + stored (turn-based moves); `realtime()` is
-  fire-and-forget (per-frame state). Never trust a peer's self-reported score
-  for paid outcomes — compute on the host.
+  `Usion.game.realtime('input', {...})` (discrete presses go as `action()`);
+  host decides the winner and announces `action('gameover', { winner_id })`.
+- `action()` is sequenced + stored (turns, match end, presses, votes);
+  `realtime()` is fire-and-forget and can drop messages (per-frame state
+  only). Never trust a peer's self-reported score for paid outcomes — compute
+  on the host.
+- The platform promotes no new host: the first still-connected player in
+  `player_ids` is host, and takes over from the last `setState` checkpoint
+  when the host leaves. Secrets (roles, hands, words) are sent to each player
+  encrypted, never broadcast — multiplayer.md → "Secrets".
 - Handle `onPlayerLeft` (forfeit/win) and `onDisconnect`/`onReconnect`.
 
 ## Step 5 — Test before calling it done

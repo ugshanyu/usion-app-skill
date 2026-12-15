@@ -226,17 +226,23 @@ Usion.init(async (config) => {
     });
     setInterval(() => {
       step(world);
-      Usion.game.realtime('state', world);
-      if (world.winner) Usion.game.realtime('gameover', { winner_id: world.winner });
+      Usion.game.realtime('state', world);          // replaced by the next frame: realtime is fine
+      if (world.winner && !ended) {                  // must arrive: a durable action, sent once
+        ended = true;
+        Usion.game.action('gameover', { winner_id: world.winner });
+      }
     }, 50); // 20 Hz
   } else {
     // Guest sends inputs, renders authoritative state
     Usion.game.onRealtime((m) => {
       if (m.action_type === 'state') render(m.action_data);
-      if (m.action_type === 'gameover') showResult(m.action_data.winner_id);
     });
-    onLocalInput((input) => Usion.game.realtime('input', input));
+    onLocalInput((input) => Usion.game.realtime('input', input));   // held stick / aim only
+    onLocalPress((press) => Usion.game.action('press', press));     // jump, shoot, pass: must arrive
   }
+  Usion.game.onAction((m) => {
+    if (m.action_type === 'gameover') showResult(m.action_data.winner_id);
+  });
 
   Usion.game.onPlayerLeft(() => declareWinByForfeit());
 });
@@ -258,8 +264,13 @@ Rules:
   Game Center and fires "«Name» beat your record". A multiplayer game with no
   natural score submits its cumulative wins. Both are required; neither
   replaces the other.
-- `action()` = sequenced + stored, use for turn-based moves (chess, tic-tac-toe).
-  `realtime()` = fire-and-forget, use for per-frame state (positions, effects).
+- `action()` = sequenced + stored, use for turn-based moves (chess, tic-tac-toe)
+  and for EVERYTHING that must arrive: match start/end, round results, votes,
+  a player's discrete press (jump, shoot, pass, pit, buy).
+  `realtime()` = fire-and-forget and CAN DROP MESSAGES — use it only for what
+  the next frame replaces (positions, held-stick input, state snapshots). A
+  "game over" or a button press sent with `realtime()` gets lost sometimes:
+  the other player sits in a finished match, or the press does nothing.
 - Handle disconnects per the "Reconnect contract" section below: pause on
   `onDisconnect`, resume on `onReconnected`; `onPlayerLeft` → forfeit win.
 - Persist across iframe remounts with `Usion.game.saveState/loadState` (device-local).
@@ -270,6 +281,51 @@ Rules:
   checkpoint + replay tail" instead of replaying every action.
 - Failures are never silent (SDK ≥ 2.22): every error has a stable `err.code`,
   and `realtime()` errors surface via `onError`.
+
+## Secrets (hidden roles, hands, words)
+
+Every message reaches every phone, and anyone can read them. So a secret
+(who the impostor is, a player's hand, the dealer's hidden card, the secret
+word) must never be in a broadcast state, and never be computed from a seed
+every phone holds — that seed IS the secret. The host deals the secrets and
+sends each player only their own, encrypted so only that player can open it.
+Reveal to everyone only when the game reveals it.
+
+```javascript
+// Every player, once at join: a key pair; announce the public half.
+const curve = { name: 'ECDH', namedCurve: 'P-256' };
+const mine = await crypto.subtle.generateKey(curve, false, ['deriveKey']);
+await Usion.game.action('pubkey', { jwk: await crypto.subtle.exportKey('jwk', mine.publicKey) });
+// pubkeys[playerId] = action_data.jwk, collected in onAction / onSync.
+
+async function keyWith(peerJwk) {             // both sides derive the same key
+  const peer = await crypto.subtle.importKey('jwk', peerJwk, curve, false, []);
+  return crypto.subtle.deriveKey({ name: 'ECDH', public: peer }, mine.privateKey,
+    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+const b64 = (u8) => btoa(String.fromCharCode(...u8));
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+// Host: one sealed secret per player.
+async function seal(playerId, secret) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyWith(pubkeys[playerId]),
+    new TextEncoder().encode(JSON.stringify(secret)));
+  return { to: playerId, iv: b64(iv), box: b64(new Uint8Array(box)) };
+}
+// await Usion.game.action('secret', await seal(id, { role: 'impostor' }));
+
+// Player: open only the one addressed to me (hostJwk = the sender's public key).
+async function open(m, hostJwk) {
+  const data = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(m.iv) },
+    await keyWith(hostJwk), unb64(m.box));
+  return JSON.parse(new TextDecoder().decode(data));
+}
+```
+
+A player who reloads makes a new key pair and announces it again; the host
+then re-sends that player's secret. Shuffle decks on the host only and
+broadcast a card when it is revealed, not before.
 
 ## Turn-based pattern
 
@@ -425,9 +481,15 @@ The SDK handles recovery; your job is to stay idempotent and gate input:
   (on mobile the host app drives it on foreground). Resyncs are deduped, so
   keep your `onSync` handler idempotent (restore-then-replay guarded by
   sequence).
-- **No host migration today.** If the host (`player_ids[0]`) goes `'gone'`,
-  nobody is promoted — end the match gracefully (settle result, offer exit)
-  instead of leaving a frozen game.
+- **The platform promotes no new host — your game does.** Treat the first
+  player in `player_ids` who is still connected as the host, recomputed on
+  every `onPlayerConnection` / `onPlayerLeft` (never a flag fixed at match
+  start). When the host goes `'gone'`, the next player takes over from the
+  last `Usion.game.setState` checkpoint (keep checkpointing it every few
+  seconds) and carries on, starting any host-only timers again. If the game
+  truly cannot continue, the new host ends the match for everyone with one
+  result. Never a frozen screen, and never every phone declaring its own
+  team the winner.
 - **Direct sockets self-heal too (SDK ≥ 2.24).** A liveness watchdog probes
   after 4 s of inbound silence and force-closes a dead direct socket at 12 s
   (`onDisconnect` fires with reason `'liveness_timeout'`), so a silent
