@@ -29,6 +29,7 @@ If anything here disagrees with the source, the source wins.
 10. [Backend channel & allowlist](#backend-channel)
 11. [Error model](#error-model-sdk--222)
 12. [APIs that DO NOT exist](#apis-that-do-not-exist)
+13. [Rules every game must follow](#rules-every-game-must-follow) · [Prize contests](#prize-contests-real-money-or-credits)
 
 ## Lifecycle & config
 
@@ -1862,6 +1863,96 @@ Rules:
   screen intercepts it client-side and jumps to the matching tab. Buttons with
   any other `action_id` do NOT reach your webhook (interactions ride a legacy
   path) — use plain text replies for decisions.
+
+## Rules every game must follow
+
+**⚠️ Usions removes games that break these rules** (unlisted, contest stopped)
+until they are fixed. Check them before you build and again before you publish.
+If a request would break one, say so plainly and build the closest version that
+is allowed.
+
+1. **Make your own game; don't copy another creator's.** Never reuse another
+   Usions creator's code, art, sounds, levels, questions, name or icon, and don't
+   rebuild their game with small changes, unless that creator agreed. Don't use
+   famous brands, characters or logos you have no right to. Common genres and
+   classic rules (snake, chess, quiz, racing) are free for everyone: bring your
+   own name, look and twist.
+2. **Choose the right category.** `genre`, `tags` and the description must match
+   what the game really is: `strategy` = think, `action` = react, and
+   `multiplayer` only when real players truly play together. Never pick a
+   category or tag just to be seen more.
+3. **Respect the age limit.** Usions has a child policy: people under 16 see only
+   games marked `kid_safe: true`. Answer it honestly. It is `false` for gore or
+   realistic violence, sexual content, horror, drugs, alcohol or tobacco, strong
+   language, or any casino or betting theme. When unsure, answer `false`. Put
+   18+ parts behind `Usion.user.isAdult()` (see "Age gating"), and update the
+   answer when the game changes.
+4. **Take payments only through the Usions wallet** (`Usion.wallet` /
+   `Usion.commerce`). No bank transfer details, QR codes, card forms, payment
+   links or "send me money" in the game, its description or its chat room.
+5. **No gambling, and no promoting it.** Nobody may stake credits or money on an
+   outcome or win anything of real value by chance. No ads, links or invitations
+   to betting or casino sites, and no betting words ("bet", "мөрий", "бооцоо").
+   Casino-style play (slots, roulette, dice) with play money must never sell the
+   play money or let it be cashed out, and is always `kid_safe: false`.
+6. **Contests must follow the contest rules below.** Don't start or announce a
+   contest that breaks them.
+
+### Prize contests: real money or credits
+
+A contest whose prize has real value (cash, Usions credits, anything bought with
+money) must never let money buy a better chance at that prize. Under Mongolian
+law (Criminal Code 20.17, and the 2025 ban on paid prediction, betting and
+online gambling games) "pay → better chance → valuable prize" is treated as
+gambling, and the platform that carries the payments is exposed too. Credits are
+NOT a loophole: they are bought with money, so a credits prize counts as money.
+
+A real-value prize contest is allowed only when ALL of these hold:
+
+1. **Free to enter.** No entry fee, no paid ticket, and the prize is funded by
+   the creator — never from players' payments.
+2. **Purchases don't count.** Nothing a player pays for (`Usion.wallet.pay`,
+   `requestPayment`, `donate` or `Usion.commerce`) affects the contest score: no
+   paid money packs, boosts, multipliers, luck items, extra lives, revives or
+   time skips. Either turn paid perks off inside the contest, or rank on a
+   separate metric that only play can raise (e.g. "gold dug this week", not
+   "total wealth").
+3. **Skill decides.** The winner comes from score, time or levels — never a
+   random draw, dice, spin or paid random box.
+4. **Same start for everyone.** Contest characters start equal; a pre-contest
+   save or bought perks don't carry in.
+5. **The score is trusted.** Compute or verify it on a server you control (or
+   from platform-validated data). A score the client simply reports can be
+   forged by anyone with a login, and a real prize makes that worth doing.
+6. **Written rules in the game:** start/end time with timezone, how the winner is
+   picked, ties, who may enter (adults only for cash — use `isAdult`), how and
+   when the prize is paid, and that a prize may be taxed.
+
+Prizes of game money, badges, titles or cosmetics are fine even with pay-to-win
+items, as long as they cannot be cashed out or traded.
+
+**Okay ✅**
+
+- A free contest where this week's highest score wins ₮150,000 and the creator
+  pays the prize.
+- Purchases are only for looks: outfits, skins, badges.
+- Purchases exist, but the contest uses a separate score that ignores them, such
+  as "gold dug by hand this week".
+- Everyone starts the contest equal, with the same money and the same tools.
+- The prize is a badge, title or cosmetic item, even if players can buy boosts.
+- Clear written rules: start and end dates, how the winner is picked, and how the
+  prize is paid.
+
+An okay example doesn't replace the rules: a cash or credits prize still has to
+meet all six.
+
+**Not okay ❌**
+
+- Paid packs that add to the contest score.
+- An entry fee that goes into the prize pool.
+- Paid random boxes or spins that can help win the prize.
+- A random draw where buying more gives more chances.
+- Promoting it with betting words ("bet", "мөрий", "бооцоо").
 
 ## Minimal game UI inside Usions
 

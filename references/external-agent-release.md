@@ -182,6 +182,13 @@ Check `/v1/games` first. Reuse an existing service only when its
 identity and URL establish that it is the same intended game; ambiguous matches
 need clarification. Do not blindly create duplicates on retries.
 
+Before registering, check the game against
+[Rules every game must follow](sdk-reference.md#rules-every-game-must-follow):
+not a copy of another creator's game, the right `genre` and tags, an honest
+`kid_safe` answer (ask the owner when unsure), Usions wallet payments only, no
+gambling, and only contests that follow the contest rules. Usions removes games
+that break them, so fix a problem first instead of publishing around it.
+
 Write `registration.json` outside the public game directory. For direct hosting,
 omit iframe_url/image: the commands below fill them from the verified receipt.
 
@@ -193,6 +200,7 @@ omit iframe_url/image: the commands below fill them from the verified receipt.
   "cost": 0,
   "tags": ["game", "multiplayer", "iframe"],
   "genre": "strategy",
+  "kid_safe": true,
   "max_players": 2,
   "is_published": true,
   "realtime": {
@@ -203,7 +211,7 @@ omit iframe_url/image: the commands below fill them from the verified receipt.
 }
 ```
 
-Adapt name, genre, ranking order/metric, capacity and transport to the implemented
+Adapt name, genre, `kid_safe`, ranking order/metric, capacity and transport to the implemented
 game. Register with the verified hosting receipt:
 
 ```sh

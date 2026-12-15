@@ -96,6 +96,9 @@ found" / *"This game isn't available for your age."* The general registry
 (`POST /registry/services/register`) requires it (422 without it); the game
 token API above treats an omitted answer as `false`. Change it later with an
 update (`PUT`, `"kid_safe": true|false`).
+What counts as not safe, and the other rules a game is removed for breaking
+(copies, wrong category, outside payments, gambling, unfair contests), are in
+[Rules every game must follow](sdk-reference.md#rules-every-game-must-follow).
 
 **Official room (the game's own chat room):** every game can have ONE
 official room in Usions Rooms — a public chat room for its players, shown with

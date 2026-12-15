@@ -107,6 +107,22 @@ global object: `window.Usion`.
 
 For game UI, apply [Minimal game UI inside Usions](references/sdk-reference.md#minimal-game-ui-inside-usions): reuse the host header and prioritize a large playfield with minimal text and controls. This reference is also mirrored into AI Creator’s system prompt.
 
+## Rules every game must follow
+
+Usions **removes** games that break these. Check them before building and again
+before publishing; details in
+[Rules every game must follow](references/sdk-reference.md#rules-every-game-must-follow).
+
+- **Your own game.** Don't copy another creator's code, art, levels, name or icon.
+  Common genres are fine with your own name, look and twist.
+- **Right category.** `genre`, `tags` and description match what the game really is.
+- **Right age.** Answer `kid_safe` (under 16) honestly; when unsure, `false`.
+- **Usions wallet only.** No bank details, QR codes or outside payment links.
+- **No gambling**, and no promoting it: no stakes, no prizes by chance, no betting
+  words, ads or links.
+- **Fair contests only.** A cash or credits prize must be free to enter and decided
+  by skill, and purchases must not count toward the score.
+
 ## Game defaults: play first, say less
 
 Treat these as Usions game defaults, while preserving explicit user choices:
