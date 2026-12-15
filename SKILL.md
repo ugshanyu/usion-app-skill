@@ -120,8 +120,10 @@ before publishing; details in
 - **Right age.** Answer `kid_safe` (under 16) honestly; when unsure, `false`.
 - **Usions wallet only.** No bank details, QR codes or outside payment links.
 - **No gambling**, and no promoting it: no real stakes, no prizes by chance, no
-  betting words, ads or links. Games of chance use only money earned inside the
-  game: never real money, outside money or Usions credits, in or out.
+  betting words, ads or links.
+- **Game credit stays in the game.** Its coins, chips or credit are used only
+  inside it: no Usions credits, no real money. Never cash them out; games of
+  chance use only game credit earned by playing.
 - **Fair contests only.** A cash or credits prize must be free to enter and decided
   by skill, and purchases must not count toward the score.
 

@@ -1893,12 +1893,13 @@ is allowed.
 5. **No gambling, and no promoting it.** Nobody may stake credits or money on an
    outcome or win anything of real value by chance. No ads, links or invitations
    to betting or casino sites, and no betting words ("bet", "мөрий", "бооцоо").
-   **Games of chance use the game's own money only.** In casino-style play
-   (slots, roulette, dice, cards) players may stake only money they got by
-   playing, and it stays inside the game: no real money, no Usions credits, no
-   outside money. Never sell or refill it, not even through the Usions wallet,
-   and never let it be cashed out, sent or exchanged for credits, gifts or
-   anything of real value. These games are always `kid_safe: false`.
+   **Game credit is used only inside the game: no Usions credits, no real
+   money.** The coins, chips or credit a game gives its players are not Usions
+   credits and never turn into them: no cashing out, and no exchanging them for
+   credits, money, gifts or anything of real value. In casino-style play (slots,
+   roulette, dice, cards) players may stake only game credit they got by
+   playing. Never sell or refill it, not even through the Usions wallet. These
+   games are always `kid_safe: false`.
 6. **Contests must follow the contest rules below.** Don't start or announce a
    contest that breaks them.
 
@@ -1937,8 +1938,8 @@ items, as long as they cannot be cashed out or traded.
 
 **Okay ✅**
 
-- A free contest where this week's highest score wins ₮150,000 and the creator
-  pays the prize.
+- A free contest where this week's highest score wins a cash prize and the
+  creator pays it.
 - Purchases are only for looks: outfits, skins, badges.
 - Purchases exist, but the contest uses a separate score that ignores them, such
   as "gold dug by hand this week".
