@@ -268,9 +268,9 @@ Quick map of what the platform offers (full signatures in the SDK reference):
   only; 5/min, 30/day; SDK ≥ 2.40 — `shareToStory` is Instagram);
   `Usion.openApp(serviceId, path?)` opens an app at a path;
   `Usion.openRoom()` opens the app's official room — its verified chat room in
-  Rooms, made automatically when a game is first listed publicly (unless
-  `"create_room": false`), or by the creator on Create room / with
-  `"create_room": true` / `POST /v1/games/{id}/room` (SDK ≥ 2.48; resolves `{opened:false, reason}` when
+  Rooms. Only a game played more than 10,000 times can have one: a listed game
+  gets it automatically after that (unless `"create_room": false`), or the
+  creator makes it on Create room / with `POST /v1/games/{id}/room` (SDK ≥ 2.48; resolves `{opened:false, reason}` when
   there is none, never rejects);
   `Usion.createLink(path)` / `Usion.shareLink(path, {text})` give players a
   `usions.com/s/…` link to a specific thing in your app that anyone can open

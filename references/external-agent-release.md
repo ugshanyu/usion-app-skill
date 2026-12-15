@@ -273,13 +273,13 @@ Both work with this token, on games you own.
   and the previous one stops working at once, so update your server in the
   same step. Never put the key in the game bundle or browser code.
 - **Official room** — the game's own verified chat room in Usions Rooms (name
-  and picture are the game's, you are its admin). It is made automatically the
-  first time the game is listed publicly; send `"create_room": false` (or
-  `"auto_room": false`) to say no. To make it now, even while the game is
-  private, add `"create_room": true` to the `POST /v1/games` body, or run
-  `python3 scripts/registry.py room GAME_ID` (wire: `POST /v1/games/{id}/room`;
-  safe to repeat — the second call returns the same room). Needs the game's
-  icon. A private game's room stays out of the room list until the game is
+  and picture are the game's, you are its admin). Only a game
+  played more than 10,000 times can have one; a listed game then gets it
+  automatically (within about 6 hours). Send `"create_room": false` (or
+  `"auto_room": false`) to say no. To make it yourself once the game has the
+  plays, run `python3 scripts/registry.py room GAME_ID` (wire:
+  `POST /v1/games/{id}/room`; safe to repeat — the second call returns the
+  same room; 403 `GAME_NEEDS_PLAYS` before that). Needs the game's icon. A private game's room stays out of the room list until the game is
   public. Players get there from the game with `Usion.openRoom()`.
 
 ## 6. Real-host acceptance gate

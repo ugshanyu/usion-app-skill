@@ -101,19 +101,19 @@ What counts as not safe, and the other rules a game is removed for breaking
 (copies, wrong category, outside payments, gambling, unfair contests), are in
 [Rules every game must follow](sdk-reference.md#rules-every-game-must-follow).
 
-**Official room (the game's own chat room):** every game can have ONE
-official room in Usions Rooms — a public chat room for its players, shown with
+**Official room (the game's own chat room):** a game **played more than 10,000
+times** can have ONE official room in Usions Rooms — a public chat room for its players, shown with
 a verified check. Its name and picture are always the game's (they follow a
 rename or a new icon; nobody can edit them on the room) and you, the game's
-creator, are its admin. **It is made automatically the first time the game
-is listed publicly** (once — if you delete it, it doesn't come back); send
-`"create_room": false` (or `"auto_room": false`, also on `PUT`) to say no.
-To make it right away, even while the game is private, register with
-`"create_room": true` in the `POST /v1/games` body — the response then has
-`official_room: {room_id, created, name, avatar, listed}` (or
-`{error}`: a room problem never fails the registration) — or later with
+creator, are its admin. **A listed game gets it automatically within about 6
+hours of passing 10,000 plays** (once — if you delete it, it doesn't come
+back); send `"create_room": false` (or `"auto_room": false`, also on `PUT`) to
+say no. You can also make it yourself once the game has the plays, with
 `POST /v1/games/{id}/room` (`python3 scripts/registry.py room GAME_ID`), which
-creates it the first time and returns the same room after that. The game needs
+creates it the first time and returns the same room after that (`{room_id,
+created, name, avatar, listed}`). Before that the answer is 403
+`GAME_NEEDS_PLAYS`, so don't promise players a room in a new game, and hide a
+room button when `Usion.openRoom()` answers `NO_ROOM`. The game needs
 an icon (`image`) first (422 `GAME_HAS_NO_ICON`). While the game is private
 the room exists but stays out of the room list (`listed: false`); it appears
 once the game is public. In the app, the creator can also make it on Create
