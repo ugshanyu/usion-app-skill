@@ -278,7 +278,7 @@ On a host where `canPay()` is false, sell the same thing with
 `Usion.wallet.donate()` opens the Usions Donate window — the same one as the
 ❤️ in the game header. The player picks the amount (`amount` only pre-fills
 it, a whole number 1–10,000,000), may add a note, and confirms. The money goes
-**straight to the creator's wallet** (the platform keeps 5%): no server, no
+**straight to the creator's wallet** (the platform keeps 10%): no server, no
 receipt, nothing to settle, nothing refunded later. Use it for tips / "support
 the developer"; use `Usion.commerce` when the player buys something.
 
