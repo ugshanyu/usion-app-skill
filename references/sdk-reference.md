@@ -833,8 +833,8 @@ Rules:
   (`micOff`). Offer "mute for me" per player (`mutePeer`) wherever you list
   people in voice. Blocks made anywhere in the app already apply in voice.
 - Errors: `VOICE_UNSUPPORTED` (old app — hide the button), `VOICE_DECLINED`,
-  `VOICE_MIC_DENIED`, `VOICE_NO_ROOM`, `VOICE_NOT_IN_ROOM`, `VOICE_FULL` (16 per
-  channel, or the room's max players), `VOICE_DISABLED`, `VOICE_GUEST` (web
+  `VOICE_MIC_DENIED`, `VOICE_NO_ROOM`, `VOICE_NOT_IN_ROOM`, `VOICE_FULL` (32 per
+  channel — listeners count too — or the room's max players), `VOICE_DISABLED`, `VOICE_GUEST` (web
   visitor not logged in), `VOICE_BAD_CHANNEL`, `VOICE_FAILED` (network).
 - The devkit emulates channels across tabs (`usion dev`, devkit ≥ 0.4; counts
   ≥ 0.5): two tabs in the same channel see each other in `peers` and in

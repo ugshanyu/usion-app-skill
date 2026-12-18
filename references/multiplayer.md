@@ -638,7 +638,7 @@ the client `createPredictor`). Registered with
 
 A **world room** runs continuously: players drop in and out at any time instead
 of playing fixed matches. A service opts in with the `world` tag (alongside
-`game`, `multiplayer`). Capacity: up to **200 players** for direct/hosted
+`game`, `multiplayer`). Capacity: up to **500 players** for direct/hosted
 services, **32** for platform relay (relay fan-out is O(N²)); default 100,
 clamped to the transport's cap at registration.
 
