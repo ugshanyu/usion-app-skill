@@ -65,15 +65,15 @@ Avoid all five by construction.
 
 Private downloads use **https://agents.usions.com**, with a revocable personal
 `usion_sk_` token valid for at most 30 days. Load it privately from credentials.env.
-Only game upload, registration, owned-game status, owned-game updates and
-reading the creator's own stats are allowed. The backend enforces scopes even if callers use another hostname.
+Only uploads, registering a game or a service, status and updates of your own
+games and services, and reading the creator's own stats are allowed. The backend enforces scopes even if callers use another hostname.
 Existing non-skill integrations with older credentials are separate; do not use
 their service-management APIs with a game-agent download token.
 
 ```
 POST /v1/games/uploads          # raw ZIP/HTML → hosted URL + manifest
 GET  /v1/games/uploads/{id}     # owner-only upload status
-POST /v1/games                 # register a game from your own upload
+POST /v1/games                 # register a game or service from your own upload
 GET  /v1/games                 # list owned games
 GET  /v1/games/{id}            # owned-game status
 PUT  /v1/games/{id}            # update metadata/URL/publish state
@@ -84,10 +84,13 @@ GET  /v1/stats                 # the creator's dashboard numbers (see stats.md)
 Use `scripts/registry.py`; see external-agent-release.md for the full sequence.
 No delete, secret rotation, token creation, bot/skill/app management or player
 login is available. New iframe_url values must match your own hosting receipt.
-Register body: `{name, description, service_type: "game", iframe_url, image,
+Register body: `{name, description, service_type: "game" | "app", iframe_url, image,
 cost, tags, is_published, realtime?, multiplayer?, max_players?, genre?, sdk?,
 leaderboard?, visibility?, allowed_usernames?, header_theme?, kid_safe?}`. Platform
 multiplayer is supported; custom servers/webhooks and unknown fields are rejected.
+Decide the kind from what you built: something people play → `"game"`; a tool,
+page or anything else people use → `"app"` (a service; game settings and game
+tags are dropped). No `service_type` = a game. An update never changes the kind.
 
 **Safe for under 16 (`kid_safe`):** every new service answers one yes/no:
 is it suitable for people under 16? People under 16 see and open only
@@ -133,7 +136,8 @@ best sideways (wide 3D worlds, racing, shooters). In the Usions mobile app the
 game then always opens sideways: the game's WebView is turned 90° and gets a
 wide viewport (width > height), while the Usions header and controls stay
 upright. It is fixed per game — it does not follow the phone's rotation, and
-there is no SDK call to switch at runtime. Without the tag a game is shown
+there is no SDK call to switch at runtime (`Usion.screen.orientation()` /
+`onOrientationChange` only tell you how the phone is held, SDK ≥ 2.51). Without the tag a game is shown
 upright, and turning the phone does nothing. On web the tag changes nothing:
 the game runs in the browser window at whatever size it has. So lay out from
 the real viewport size (`resize` events), never from the tag. Set it in `tags`

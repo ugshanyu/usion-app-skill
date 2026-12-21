@@ -1351,6 +1351,41 @@ Usion.screen?.onCapture(() => {
 });
 ```
 
+## Screen orientation (SDK ≥ 2.51)
+
+How the player is holding the phone, and when that changes. The Usions phone
+app keeps its screens portrait, so a page inside it never sees the phone turn
+by itself (no `resize`, no `screen.orientation` change). Ask the SDK instead:
+
+```javascript
+Usion.screen.orientation()            // sync -> { device, angle, upright, hostRotated }
+Usion.screen.onOrientationChange(cb)  // cb(sameShape) on every change -> unsubscribe fn
+```
+
+- `device`: `'portrait'` | `'landscape'` | `'unknown'` (not known yet, or the
+  phone has lain flat since the game opened).
+- `angle`: `0` | `90` | `180` | `270` | `null` — how far the phone is turned
+  counter-clockwise from upright. 90 = turned left (top edge on the left),
+  270 = turned right.
+- `upright`: `true` when the player sees your app the right way up, `false`
+  when they see it sideways or upside down, `null` when unknown.
+- `hostRotated`: `true` when the host draws your app sideways (`landscape`-tagged
+  games on the phone app). Those are upright at `angle` 90.
+
+The callback fires on change only — read `orientation()` once at start. On web
+and older phone apps the SDK reads the browser, which turns the page with the
+phone, so `upright` is `true` there whenever the device is known. Lay out from
+the real viewport size as always; use orientation for hints and controls:
+
+```javascript
+function showTurnHint(o) {
+  // A landscape game held upright: ask the player to turn the phone left.
+  hint.hidden = o.upright !== false;
+}
+showTurnHint(Usion.screen.orientation());
+Usion.screen.onOrientationChange(showTurnHint);
+```
+
 ## Notify
 
 Let your app notify ITS OWN user — even when they aren't looking at it. Delivery
@@ -1980,6 +2015,8 @@ Standalone games without a host header may provide their own compact navigation.
   mobile app (a wide WebView; the Usions header stays upright). It is fixed,
   not driven by the phone's rotation. Without the tag, phones show it upright.
   Always size from the real viewport, never from the tag (web ignores it).
+  `Usion.screen.onOrientationChange` tells you how the phone is held (e.g. to
+  show a "turn your phone" hint when `upright` is false).
 - Default to minimal text: omit slogans, welcome copy, decorative section titles,
   persistent instructions, and labels that repeat what an icon or state shows.
   Show only indicators that help the next decision (for example health, remaining

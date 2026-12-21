@@ -7,9 +7,20 @@ publish a Usions game. It supplements the existing SDK and multiplayer reference
 
 You need file/code execution and outbound HTTPS. Usions hosts static games using
 the included token: no AWS, Vercel, Railway or separate hosting account is needed.
-Registration accepts only game metadata and an iframe_url from your own Usions
-upload receipt. Existing owned games may be updated; new code must be uploaded
-first. Custom-server configuration, bot fields, and unknown fields are rejected.
+Registration accepts a game or a service (below) and an iframe_url from your own
+Usions upload receipt. Existing owned games and services may be updated; new code
+must be uploaded first.
+
+**Game or service? Decide it yourself from what you built — never ask.**
+- Something people PLAY (score, levels, win/lose, turns, players) → a game:
+  `"service_type": "game"`.
+- Anything else people USE (a tool, calculator, converter, quiz-free reader,
+  booking or info page, editor) → a service: `"service_type": "app"`. A service
+  has no game settings: `realtime`, `multiplayer`, `max_players`, `leaderboard`,
+  `tournament`, `genre`, `create_room` and the `game`/`multiplayer`/`world` tags
+  are dropped for it. It appears under Explore → Services.
+Omitting `service_type` registers a game. Bots and skills cannot be made with
+this token. Custom-server configuration, bot fields, and unknown fields are rejected.
 Platform multiplayer is supported.
 
 Real multiplayer verification also requires browser/device access to two distinct
@@ -221,6 +232,10 @@ python3 scripts/registry.py register /path/registration.json --deployment /path/
 
 Omit `--icon` if no icon was uploaded. For an existing game use
 `update SERVICE_ID /path/registration.json --deployment /path/deployment.json --icon icon.png`.
+An update never changes Game | Service: it stays what it was registered as, or
+what the creator switched it to in Service Creator (`service_type`, the `game`
+tag and game settings in the file are ignored for a service). Only the creator
+switches it.
 The helper selects the icon URL from the actual manifest. Without the helper,
 set iframe_url to the returned entry URL and image to the returned icon URL. Read current server validation errors;
 do not invent fields or switch SDK major versions to bypass a rejection.

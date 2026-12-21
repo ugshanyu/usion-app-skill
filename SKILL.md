@@ -24,8 +24,10 @@ registered service. Never answer “yes, it is on Usions” based on those alone
 Read [External-agent deployment and verification](references/external-agent-release.md)
 BEFORE choosing a publishing path. Private Service Creator downloads include a
 personal `USION_API_TOKEN` in `credentials.env`; public/tokenless downloads do not.
-Use the token to upload static games to `/v1/games/uploads`, then
-register the returned URL through `/v1/games`. No separate
+Use the token to upload static games and services to `/v1/games/uploads`, then
+register the returned URL through `/v1/games` — as a game (`service_type:
+"game"`) if people play it, otherwise as a service (`service_type: "app"`).
+Decide that yourself from what you built; don't ask. No separate
 hosting account is needed. Use the game-only API documented there,
 not the separate `usk_live_` creator API. Keep the token out of generated apps,
 public hosting, source control, logs, screenshots, and replies.
@@ -249,6 +251,7 @@ Quick map of what the platform offers (full signatures in the SDK reference):
 - **Permissions**: `Usion.permissions.request(['notifications'])` shows a host modal (allow/cancel); `query`/`has` read state without prompting. Capabilities are platform-enforced — **ask before you act**. Users manage grants later in app settings. First permission: `notifications`. (SDK ≥ 2.17)
 - **Notifications**: `Usion.notify.send({title, body, path?})` notifies the app's own user (in-app banner online / OS push offline); tapping reopens the app at `path` (read via `Usion.getLaunchParams().path`). **Call `Usion.permissions.request(['notifications'])` first** — without a grant, `send` returns `delivered:'blocked'` (existing/already-published apps are grandfathered). The notification's **title is always your mini-app's name** — your `title`/`body` become the message; don't repeat the app name in `title`. `setMuted`/`isMuted` for opt-out. Server-triggered: signed `POST /services/{id}/notify`
 - **Screen capture guard**: `Usion.screen.protect(true/false)` marks a short window as secret (a memory pattern, a hidden hand, a one-time code): Android blocks the screenshot outright, iOS can't block so `Usion.screen.onCapture(cb)` reports it, web can do neither — `Usion.screen.support()` tells you which. Protect ONLY the secret moment and always turn it back off (a stuck guard blocks the user's own score/leaderboard screenshots). On a capture, **neutralize — re-draw what leaked and say something neutral — never punish**: iOS reports AirPlay mirroring too and accidents happen. Never a security guarantee (web is undetectable, and a second phone always works). (SDK ≥ 2.31)
+- **Screen orientation**: `Usion.screen.orientation()` → `{ device, angle, upright, hostRotated }` and `Usion.screen.onOrientationChange(cb)` say how the phone is held. The phone app's screens never rotate, so the page can't see a turn itself — use this, not `resize`/`screen.orientation`, to react to it (e.g. a "turn your phone" hint when `upright` is false). `landscape`-tagged games are drawn sideways (`hostRotated`) and upright at `angle` 90. (SDK ≥ 2.51)
 - **Results, export & sharing**: `Usion.saveResult`; `Usion.share` for the
   platform share UI; `Usion.shareFile` for a real attachment in WhatsApp,
   Telegram, Mail, etc.; `Usion.download` for Gallery or Files/Downloads;
