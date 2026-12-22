@@ -306,7 +306,14 @@ protecting belongs in a `Usion.commerce` product.
 
 With SDK 2.43 or later, use `Usion.commerce` with a Usions commerce catalog. The shop has two steps, and both are required:
 
-The creator can also set items and prices without code in the service editor (edit the saved game or app → More settings → **Shop**); it uploads the same catalog. The editor makes each item's id from its name on first save and never changes it.
+The creator can also set items and prices without code in the service editor (edit the saved game or app → More settings → **Shop**); it uploads the same catalog.
+
+⚠️ **The id in your code must exist in the shop, character for character.** `gerch.day3` and `gerch-day3` are different products, and a mismatch makes every purchase fail. The editor has no id field: it makes the id from the item's name on first save (`4 дахь өдөр` → `4-dakh-odor`) and never changes it. So never invent ids in the code and leave the creator to "register" them. Do one of these:
+
+- **Upload the catalog yourself** (step 1) with exactly the ids the code uses. Best when you have a creator token.
+- **Editor first, code second:** the creator adds the items, copies each id shown beside it in the Shop list, and you paste those into the code.
+
+Uploading replaces the whole catalog, so `GET` the same URL first and keep the products already there. Never remove or rename an id players may have bought: the code would stop recognising what they own.
 
 **1. Upload the catalog (once, and again whenever products change).** Only the service owner can do this, with their creator token (a `usion_sk_…` token with `services:write`, from Service Creator → Agent API Access):
 
@@ -332,7 +339,11 @@ curl -X PUT https://mobile.mongolai.mn/commerce/<service_id>/catalog \
 - 404 `This shop is not available`: the service isn't published, or it's private and this player wasn't added.
 - 503 `The shop is not available yet`: no catalog has been uploaded (step 1).
 
-`ready: false` in `getState()` has the same two causes. Hide the shop UI then; don't show a broken buy button.
+**`PRODUCT_NOT_FOUND`** (404 `This item is not available`) means the shop is open but has no product with that id: compare the id in the code with the catalog.
+
+**Before publishing**, `GET https://mobile.mongolai.mn/commerce/<service_id>/catalog` (same creator token) and check that every id the code can pass to `purchase()` is in it. Without a token, ask the creator for the ids in the Shop list. Then buy one item for real and check that it unlocks.
+
+`ready: false` in `getState()` has the same two causes as `SHOP_UNAVAILABLE`. Hide the shop UI then; don't show a broken buy button.
 
 An unpaid order can be resumed by buying the same product or cancelled through `Usion.commerce.cancel(orderId)`. `Usion.commerce.resume()` completes an older charged order without another payment prompt. For a time-limited pass, read the active grant's `expiresAt` in `timedAccess`. A new player-confirmed purchase extends access. Things that get used up (hints, lives, coins) are NOT catalog products — sell them with `requestPayment(..., { autoSettle: true })` (above), or settle from your server.
 

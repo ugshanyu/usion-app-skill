@@ -216,7 +216,9 @@ builds flagged/rejected):
   `Usion.wallet.canPay()` (a final sale, the creator is paid at once), otherwise
   `requestPayment(amount, reason, { autoSettle: true })` (SDK ≥ 2.44; the SDK
   settles right after the charge). Pick-your-amount support:
-  `Usion.wallet.donate()`. Permanent items / N-day passes → `Usion.commerce`.
+  `Usion.wallet.donate()`. Permanent items / N-day passes → `Usion.commerce`;
+  every product id in the code must exist in the service's shop exactly, or
+  every purchase fails (upload the catalog yourself or copy the ids from it).
   ⚠️ A plain `requestPayment` is an ESCROW HOLD: if nothing settles it, the
   user is auto-refunded after 72h and you earn nothing. Server work that can
   fail → settle on success, refund on failure. See "Which way to charge" in the
