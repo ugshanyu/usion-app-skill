@@ -25,7 +25,7 @@ If anything here disagrees with the source, the source wins.
 6. [Chat](#chat) · [Bot](#bot)
 7. [Results, sharing, misc root methods](#results-sharing-misc)
 8. [Hybrid tabbed services](#hybrid-tabbed-services-sdk--225)
-9. [UI utilities](#ui-utilities) · [Screen capture guard](#screen-capture-guard-sdk--231)
+9. [UI utilities](#ui-utilities) · [Screenshots and screen recordings](#screenshots-and-screen-recordings-sdk--252)
 10. [Backend channel & allowlist](#backend-channel)
 11. [Error model](#error-model-sdk--222)
 12. [APIs that DO NOT exist](#apis-that-do-not-exist)
@@ -1301,33 +1301,57 @@ Usion.permissions.has('notifications')                     // Promise<boolean>
 - **Embedded feature.** Standalone (outside the Usion app) there's no modal;
   `request`/`query` resolve "not granted" and the user manages grants in-app.
 
-## Screen capture guard (SDK ≥ 2.31)
+## Screenshots and screen recordings (SDK ≥ 2.52)
 
-Mark a short window as **secret** — the moment your app shows something a
+Players can **screenshot and record your app by default**. You can turn that off
+in the Usions phone app: players still see your app normally; only the captured
+picture is hidden.
+
+| Platform | When captures are turned off |
+|---|---|
+| iPhone app | The capture shows the Usions icon on black where your app was (TV mirroring too) |
+| Android app | The system refuses the screenshot, and a recording is black |
+| Web browser | Nothing can be hidden: captures always work |
+
+Leave them on unless your game needs them off; shared screenshots bring players.
+Two ways to turn them off:
+
+- **For the whole app**: `"allow_screen_capture": false` when registering or
+  updating the service, or switch off "Allow screenshots" in the Service Creator.
+- **For part of a session**: `Usion.screen.allowCapture(false)`, and
+  `allowCapture(true)` to turn them back on, e.g. on a results screen. It wins
+  over the setting until the page reloads.
+
+Go Live works in every game: while a player is live, viewers see your app even if
+captures are turned off (only a secret moment, below, stays hidden). Pictures your
+own page draws (a share card from a canvas) are not affected.
+
+### A secret moment in an app that allows captures (SDK ≥ 2.31)
+
+Mark a short window as **secret**: the moment your app shows something a
 screenshot would ruin (a memory game's pattern, a hidden hand of cards, a
-one-time code). The platform blocks the capture where the OS allows it and
-reports it where it doesn't, so you react instead of being cheated silently.
+one-time code). It is hidden even while captures are allowed.
 
 ```javascript
+Usion.screen.allowCapture(true)     // captures may show the app (SDK ≥ 2.52)
 Usion.screen.protect(true)          // this screen is secret
 Usion.screen.protect(false)         // it isn't any more — ALWAYS pair this
 Usion.screen.onCapture(cb)          // cb({ kind: 'screenshot' }) -> unsubscribe fn
 Usion.screen.support()              // sync -> { block: boolean, detect: boolean }
 ```
 
-| Platform | While protected |
-|---|---|
-| Android app | Screenshot and screen recording **blocked** by the OS (`block: true`). `onCapture` never fires — there is nothing to report |
-| iOS app | The OS gives no way to block a screenshot, so it is **detected** and `onCapture` fires (`detect: true`) |
-| Web browser | Neither is possible (`{ block: false, detect: false }`) — see the honesty rule below |
+`support()` answers `{ block: true, detect: true }` on iPhone (hidden, and
+`onCapture` also tells you while `protect(true)` is on), `{ block: true, detect:
+false }` on Android (nothing to report) and all-false on web. iPhone apps older
+than this feature answer `{ block: false, detect: true }`: they only report.
 
 ### The rules that make this work
 
 - **Protect the secret window, not your app.** Turn it on when the secret is on
-  screen and off the instant it leaves. Protection that stays on blocks the
-  user's screenshots of their own scores, leaderboards and share cards — which
-  they rightly expect to work. Release it on every exit path (finished, failed,
-  timed out, backgrounded, unmounted), not just the happy one.
+  screen and off the instant it leaves. In an app that allows captures,
+  protection that stays on hides the user's own scores, leaderboards and share
+  cards, which they rightly expect to capture. Release it on every exit path
+  (finished, failed, timed out, backgrounded, unmounted), not just the happy one.
 - **Neutralize, never punish.** On `onCapture`, invalidate what leaked —
   re-shuffle the board, re-draw the pattern, rotate the code — and say something
   neutral ("pattern refreshed"). Do NOT end the turn, deduct points, or accuse

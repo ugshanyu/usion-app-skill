@@ -86,7 +86,8 @@ No delete, secret rotation, token creation, bot/skill/app management or player
 login is available. New iframe_url values must match your own hosting receipt.
 Register body: `{name, description, service_type: "game" | "app", iframe_url, image,
 cost, tags, is_published, realtime?, multiplayer?, max_players?, genre?, sdk?,
-leaderboard?, visibility?, allowed_usernames?, header_theme?, kid_safe?}`. Platform
+leaderboard?, visibility?, allowed_usernames?, header_theme?, kid_safe?,
+allow_screen_capture?}`. Platform
 multiplayer is supported; custom servers/webhooks and unknown fields are rejected.
 Decide the kind from what you built: something people play → `"game"`; a tool,
 page or anything else people use → `"app"` (a service; game settings and game
@@ -103,6 +104,12 @@ update (`PUT`, `"kid_safe": true|false`).
 What counts as not safe, and the other rules a game is removed for breaking
 (copies, wrong category, outside payments, gambling, unfair contests), are in
 [Rules every game must follow](sdk-reference.md#rules-every-game-must-follow).
+
+**Screenshots (`allow_screen_capture`):** players can screenshot and
+record your app by default. To turn that off in the phone app (captures come out
+black, with the Usions icon on iPhone), send `"allow_screen_capture": false` on
+register or `PUT`; `true` turns it back on. A player's Go Live always shows the game.
+See "Screenshots and screen recordings" in `sdk-reference.md`.
 
 **Official room (the game's own chat room):** a game **played more than 10,000
 times** can have ONE official room in Usions Rooms — a public chat room for its players, shown with
