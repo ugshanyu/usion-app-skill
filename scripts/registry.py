@@ -13,6 +13,8 @@ import ssl
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
+from datetime import datetime, timedelta, timezone
+from uuid import NAMESPACE_URL, uuid5
 
 BASE = 'https://agents.usions.com/v1'
 FIELDS = ('id', 'name', 'iframe_url', 'image', 'is_published', 'visibility',
@@ -126,6 +128,30 @@ def check_hosting(receipt):
     return {'status': 'hosted_bytes_verified', 'files_verified': len(receipt['files']), 'gameplay_verified': False}
 
 
+IMAGE_TYPES = {'.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp'}
+
+
+def feed_post(args, token):
+    """Upload the pictures, then publish. The same text and pictures on the same
+    day are the same post, so running it again after a timeout never posts twice."""
+    text = (args.text_file.read_text(encoding='utf-8') if args.text_file else args.text or '').strip()
+    images = [(path, path.read_bytes()) for path in args.image or []]
+    if not text and not images:
+        raise ValueError('Add --text or --image')
+    if len(text) > 2000 or len(images) > 12:
+        raise ValueError('A post has at most 2000 characters and 12 pictures')
+    day = datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+    digest = hashlib.sha256(json.dumps([day, text]).encode())
+    for path, data in images:
+        if path.suffix.lower() not in IMAGE_TYPES or len(data) > 10 * 1024 * 1024:
+            raise ValueError('Pictures must be JPEG, PNG or WebP, 10 MB or smaller')
+        digest.update(hashlib.sha256(data).digest())
+    image_ids = [request('POST', '/feed/images', token, data,
+                         content_type=IMAGE_TYPES[path.suffix.lower()])[1]['image_id'] for path, data in images]
+    return {'request_id': str(uuid5(NAMESPACE_URL, 'usions-feed:' + digest.hexdigest())),
+            'text': text, 'image_ids': image_ids}
+
+
 def stats_route(args):
     if args.competition:
         return '/stats/competition'
@@ -175,6 +201,13 @@ def main():
     secret.add_argument('id')
     secret.add_argument('--output', type=Path, required=True,
                         help='Private env file for YOUR game server; written with mode 600, never printed')
+    post = sub.add_parser('post', help="Post to the person's News Feed (at most 5 a day)")
+    words = post.add_mutually_exclusive_group()
+    words.add_argument('--text')
+    words.add_argument('--text-file', type=Path, help='UTF-8 text file')
+    post.add_argument('--image', type=Path, action='append', help='Repeat for up to 12 pictures')
+    sub.add_parser('posts', help='Posts your agent made, and how many are left today')
+    sub.add_parser('delete-post', help='Delete a post your agent made').add_argument('id')
     args = parser.parse_args()
     if args.command == 'stats' and args.service and (args.creators or args.competition):
         parser.error('--service cannot be combined with --creators or --competition')
@@ -209,7 +242,14 @@ def main():
         method, route = 'POST', '/games/' + quote(args.id, safe='') + '/room'
     elif args.command == 'stats':
         route = stats_route(args)
+    elif args.command == 'posts':
+        route = '/feed/posts'
+    elif args.command == 'delete-post':
+        method, route = 'DELETE', '/feed/posts/' + quote(args.id, safe='')
     try:
+        if args.command == 'post':
+            method, route = 'POST', '/feed/posts'
+            payload = feed_post(args, token)
         status, data = request(method, route, token, payload, public, content_type)
     except HTTPError as exc:
         detail = 'Request rejected; no automatic retry.'
@@ -242,6 +282,8 @@ def main():
         return 0
     if args.command == 'stats':
         print(json.dumps({'http_status': status, 'stats': clean(data, token)}, indent=2, ensure_ascii=False))
+    elif args.command in ('post', 'posts', 'delete-post'):
+        print(json.dumps({'http_status': status, 'feed': clean(data, token)}, indent=2, ensure_ascii=False))
     elif args.command in ('upload', 'deployment'):
         result = clean(data, token)
         if args.command == 'upload' and args.output:

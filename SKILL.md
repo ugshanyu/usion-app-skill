@@ -7,7 +7,7 @@ description: >-
   (single-player or multiplayer), an iframe service, a chat widget, or a
   microservice — or asks what the Usion SDK can do (Usion.game, Usion.wallet,
   Usion.cloud, Usion.notify, Usion.call voice, lobby, matchmaking, leaderboard, netcode). Also use it when
-  registering a service in the Usion registry or deploying to S3/Vercel/Railway
+  posting text and pictures to the creator's Usion News Feed, when registering a service in the Usion registry or deploying to S3/Vercel/Railway
   for Usion, even if the user doesn't say "SDK" explicitly.
 ---
 
@@ -106,6 +106,7 @@ global object: `window.Usion`.
 | [references/game-engines.md](references/game-engines.md) | The app is a real 2D/3D game — the blessed platform-hosted engine runtimes (Phaser 4 for 2D; three.js for every 3D game, with crashcat physics and GLB models), the exact allowed `<script>` tags and import map, and engine-specific multiplayer wiring |
 | [references/publishing.md](references/publishing.md) | You're deploying/registering the app — hosting paths, service registry, and links to live deployed exemplar apps |
 | [references/stats.md](references/stats.md) | The creator asks how their games are doing: players, plays, play time, earnings, reports, or how they compare with other creators |
+| [references/news-feed.md](references/news-feed.md) | The person asks you to post something to their Usions News Feed: text, pictures, news, an announcement (at most 5 posts a day) |
 | [references/agent-api.md](references/agent-api.md) | You're an AI agent registering/managing services via the REST API with a creator API key — auth, `POST /services`, capturing the one-time signing secret, rotating it |
 
 For game UI, apply [Minimal game UI inside Usions](references/sdk-reference.md#minimal-game-ui-inside-usions): reuse the host header and prioritize a large playfield with minimal text and controls. This reference is also mirrored into AI Creator’s system prompt.
